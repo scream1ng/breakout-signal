@@ -14,13 +14,17 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import time
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 
 import pandas as pd
 import pytz
 import requests
+
+log = logging.getLogger(__name__)
 
 STATE_KEY = 'us_strongest20'
 START_CASH = 20_000.0
@@ -115,13 +119,17 @@ class _Table(HTMLParser):
             self._cell.append(data)
 
 
-def fetch_members() -> dict[str, str]:
-    """{ticker: company name} for today's S&P 500."""
+def _constituents() -> list[list[str]]:
     r = requests.get(WIKI, timeout=30, headers={'User-Agent': 'Mozilla/5.0 (strongest-20 paper list)'})
     r.raise_for_status()
     p = _Table()
     p.feed(r.text)
-    out = {row[0].replace('.', '-'): row[1] for row in p.rows[1:] if len(row) > 2}
+    return [[row[0].replace('.', '-'), *row[1:]] for row in p.rows[1:] if len(row) > 2]
+
+
+def fetch_members() -> dict[str, str]:
+    """{ticker: company name} for today's S&P 500."""
+    out = {row[0]: row[1] for row in _constituents()}
     if not 480 <= len(out) <= 520:
         raise RuntimeError(f'S&P 500 list looks wrong: {len(out)} names')
     return out
@@ -155,6 +163,61 @@ def rank(members: list[str], now: datetime) -> tuple[list[str], dict[str, float]
     newest = max(c.index[-1] for c in px.values())
     score = {t: c.iloc[-22] / c.iloc[-253] - 1 for t, c in px.items() if len(c) >= 253 and c.index[-1] == newest}
     return sorted(score, key=lambda t: -score[t]), {t: float(c.iloc[-1]) for t, c in px.items()}
+
+
+# ── Trend (information only: never changes what is bought or sold) ────────────
+SECTORS = {'Information Technology': 'Technology', 'Health Care': 'Health care', 'Consumer Staples': 'Everyday goods',
+           'Consumer Discretionary': 'Shopping and leisure', 'Communication Services': 'Media and telecom'}
+
+
+def fetch_sectors() -> dict[str, str]:
+    return {row[0]: SECTORS.get(row[2], row[2]) for row in _constituents()}
+
+
+def trend(tickers, now: datetime) -> dict[str, list[bool]]:
+    """{ticker: [close above SMA50, close above SMA200]}, SPY included."""
+    last = _last_complete_day(now)
+    out = {}
+    for t, d in _download(sorted({*tickers, 'SPY'}), last - timedelta(days=330), adjust=True).items():
+        c = d.Close[d.index <= pd.Timestamp(last)]
+        if len(c) >= 200:
+            out[t] = [bool(c.iloc[-1] > c.tail(n).mean()) for n in (50, 200)]
+    return out
+
+
+def _weak(tr: dict[str, list[bool]]) -> list[str]:
+    return sorted(t for t, above in tr.items() if t != 'SPY' and not any(above))
+
+
+def _market(tr: dict[str, list[bool]]) -> dict | None:
+    if 'SPY' not in tr:
+        return None
+    a50, a200 = tr['SPY']
+    if a50 == a200:
+        icon, mood, where = ('📈', 'strong', 'above') if a50 else ('📉', 'weak', 'below')
+        return {'icon': icon, 'mood': mood, 'text': f'S&P 500 is {where} its SMA50 and SMA200'}
+    up, down = ('SMA50', 'SMA200') if a50 else ('SMA200', 'SMA50')
+    return {'icon': '📊', 'mood': 'mixed', 'text': f'S&P 500 is above its {up} but below its {down}'}
+
+
+def _add_info(state: dict, now: datetime) -> None:
+    """Add trend marks and company types to the newest list. A failure only leaves them out."""
+    m = state['months'][-1]
+    sold, kept, bought = [o['t'] for o in m['sell']], m['keep'], [o['t'] for o in m['buy']]
+    try:
+        tr = trend(kept + bought, now)
+        m['weak'], m['market'] = _weak(tr), _market(tr)
+    except Exception as e:
+        log.warning('Strongest 20: no trend marks this month (%s)', type(e).__name__)
+    if not (sold or kept):
+        return   # first list: nothing to compare with
+    try:
+        sec = fetch_sectors()
+        old, new = (Counter(sec[t] for t in g if t in sec) for g in (sold + kept, kept + bought))
+        m['mix'] = sorted(([k, old[k], new[k]] for k in {*old, *new} if old[k] != new[k]),
+                          key=lambda r: (-abs(r[2] - r[1]), r[0]))
+    except Exception as e:
+        log.warning('Strongest 20: no company types this month (%s)', type(e).__name__)
 
 
 # ── Paper account ─────────────────────────────────────────────────────────────
@@ -296,19 +359,27 @@ def month_result(state: dict, i: int) -> dict:
 def build_embed(state: dict, now: datetime) -> dict:
     from output.notifications import DISCORD_COLOR_EOD, get_chart_url
     m, first = state['months'][-1], len(state['months']) == 1
-    out = [f'**First list. Start with ${START_CASH:,.0f} on paper.**'] if first else []
+    weak, mk = set(m.get('weak') or []), m.get('market')
+    mark = lambda t: '\u00a0❗' if t in weak else ''   # no-break space keeps the mark beside its stock
+    out = [f"{mk['icon']} **Market is {mk['mood']}**\n{mk['text']}"] if mk else []
+    if first:
+        out.append(f'**First list. Start with ${START_CASH:,.0f} on paper.**')
     if m['sell']:
         out.append(f"**SELL {len(m['sell'])} · fell out of the top {KEEP_RANK}**\n" + '\n'.join(
             f"🔴 **{o['t']}** all {_shares(o['sh'])} · {_pct(o['g'])}" for o in m['sell']))
     if m['buy']:
         out.append(f"**BUY {len(m['buy'])}**\n" + '\n'.join(
-            f"🟢 **{o['t']}** {_shares(o['sh'])} · about ${o['usd']:,}" for o in m['buy']))
+            f"🟢 **{o['t']}** {_shares(o['sh'])} · about ${o['usd']:,}{mark(o['t'])}" for o in m['buy']))
     if not m['sell'] and not m['buy']:
         out.append('**Nothing to buy or sell this month**')
     if m['keep']:
-        out.append(f"**KEEP {len(m['keep'])}**\n" + ' · '.join(m['keep']))
+        out.append(f"**KEEP {len(m['keep'])}**\n" + ' · '.join(t + mark(t) for t in sorted(m['keep'], key=weak.__contains__)))
+    if weak:
+        out[-1] += '\n❗ price is below its SMA50 and SMA200'
     if m['skip']:
         out.append(f"Skipped {', '.join(m['skip'])}: one share costs too much")
+    if m.get('mix'):
+        out.append('**What changed**\n' + ' · '.join(f'{k} {a} → {b}' for k, a, b in m['mix']))
     if not first:
         r = month_result(state, len(state['months']) - 2)
         out.append(f"**Last month**\n{_pct(r['us'])} · S&P 500 {_pct(r['SPY'])} · SPMO {_pct(r['SPMO'])}")
@@ -367,6 +438,7 @@ def run_month(job_context: dict | None = None, now: datetime | None = None) -> d
         fill_from = ny.date() + timedelta(days=(ny.hour, ny.minute) >= (9, 30))
         state = plan(state, ranked, close, members, today, fill_from)
         state['members'] = members
+        _add_info(state, now)
         save(state)
     m = state['months'][-1]
     if not m['sent']:
@@ -384,7 +456,9 @@ def send_test(now: datetime | None = None) -> None:
     members = fetch_members()
     ranked, close = rank(list(members), now)
     today = now.astimezone(BKK).date()
-    embed = build_embed(plan(new_state(), ranked, close, members, today, today), now)
+    state = plan(new_state(), ranked, close, members, today, today)
+    _add_info(state, now)
+    embed = build_embed(state, now)
     embed['author']['name'] = 'TEST · ' + embed['author']['name']
     embed['footer']['text'] = 'Test only, nothing was saved or bought'
     _send(embed)
@@ -420,7 +494,7 @@ def view(now: datetime | None = None) -> dict:
             'total': {k: round((last.get(k, 1) - 1) * 100, 1) for k in ('us', *BENCH)},
             'drop': round(drop * 100, 1),
             'curve': curve,
-            'months': [{**{k: v for k, v in m.items() if k not in ('from', 'ranks', 'sent')},
+            'months': [{**{k: v for k, v in m.items() if k not in ('from', 'ranks', 'sent', 'weak', 'market', 'mix')},
                         'ret': month_result(state, i)} for i, m in enumerate(state['months'])],
             'stocks': sorted(({'t': t, 'rank': ranks.get(t), 'sh': round(p['sh'], 2), 'cost': round(p['cost'], 2),
                                'value': round(p['sh'] * p['px']), 'g': round((p['px'] / p['cost'] - 1) * 100, 1)}
@@ -433,7 +507,7 @@ def view(now: datetime | None = None) -> dict:
 
 
 def current_ranks(now: datetime | None = None) -> dict:
-    """Today's rank of the held stocks. Slow (downloads all members), so kept for one US session."""
+    """Today's rank and trend marks of the held stocks. Slow (downloads all members), so kept for one US session."""
     now = now or datetime.now(timezone.utc)
     day = _last_complete_day(now).isoformat()
     hit = _cache.get('ranks')
@@ -446,5 +520,10 @@ def current_ranks(now: datetime | None = None) -> dict:
     rk = {t: i + 1 for i, t in enumerate(ranked)}
     held = {*state['pos'], *state['months'][-1]['ranks']}
     out = {'ranks': {t: rk[t] for t in held if t in rk}, 'as_of': day}
+    try:
+        tr = trend(list(state['pos']), now)
+        out.update(weak=_weak(tr), market=_market(tr))
+    except Exception as e:
+        log.warning('Strongest 20: no trend marks on the page (%s)', type(e).__name__)
     _cache['ranks'] = (day, out)
     return out

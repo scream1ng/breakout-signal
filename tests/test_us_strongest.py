@@ -15,6 +15,12 @@ REAL_SEND = us._send
 MON = datetime(2027, 1, 4, 1, 0, tzinfo=timezone.utc)     # 08:00 Bangkok
 
 
+@pytest.fixture(autouse=True)
+def no_internet(monkeypatch):
+    monkeypatch.setattr(us, 'trend', lambda t, now: {'SPY': [True, True]})
+    monkeypatch.setattr(us, 'fetch_sectors', lambda: {})
+
+
 def frame(rows, splits=None, divs=None):
     """rows: {day: (open, close)}"""
     f = pd.DataFrame({pd.Timestamp(d): {'Open': o, 'Close': c, 'Adj Close': c} for d, (o, c) in rows.items()}).T
@@ -187,3 +193,44 @@ def test_test_endpoint_says_when_webhook_is_missing(job, monkeypatch):
     monkeypatch.setattr(us, '_send', REAL_SEND)
     r = TestClient(main_app.app).post('/api/notify/test/strongest')     # no lifespan: scheduler stays off
     assert r.status_code == 502 and 'DISCORD_WEBHOOK_STRONGEST is not set' in r.json()['detail']
+
+
+REAL_TREND = us.trend
+
+
+def test_trend_compares_the_last_close_with_both_averages(monkeypatch):
+    idx = pd.bdate_range(end='2026-12-31', periods=230)
+    series = {'SPY': [100.0] * 229 + [110.0], 'DN': [100.0] * 229 + [90.0],
+              'MIX': [50.0] * 150 + [100.0] * 79 + [95.0], 'NEW': [1.0] * 230}
+    px = {t: pd.DataFrame({'Close': v}, index=idx) for t, v in series.items()}
+    px['NEW'] = px['NEW'].tail(120)                         # too young for SMA200: no mark
+    monkeypatch.setattr(us, '_download', lambda t, start, adjust: px)
+    tr = REAL_TREND(['DN', 'MIX', 'NEW'], MON)
+    assert tr == {'SPY': [True, True], 'DN': [False, False], 'MIX': [False, True]}
+    assert us._weak(tr) == ['DN'] and us._market(tr)['mood'] == 'strong'
+    assert us._market({'SPY': [False, True]})['text'] == 'S&P 500 is above its SMA200 but below its SMA50'
+    assert us._market({'SPY': [False, False]})['icon'] == '📉' and us._market({}) is None
+
+
+def test_message_groups_marked_stocks_last_and_shows_what_changed(monkeypatch):
+    s = second_list(RANKED[1:40] + ['S40', 'S00'] + RANKED[41:])
+    monkeypatch.setattr(us, 'trend', lambda t, now: {'SPY': [False, False], 'S01': [False, False], 'S20': [False, False]})
+    monkeypatch.setattr(us, 'fetch_sectors', lambda: {**{t: 'Technology' for t in RANKED}, 'S20': 'Energy'})
+    us._add_info(s, MON)
+    text = us.build_embed(s, MON)['description']
+    assert text.startswith('📉 **Market is weak**\nS&P 500 is below its SMA50 and SMA200')
+    assert '**KEEP 19**\nS02 · ' in text and '· S19 · S01\u00a0❗\n❗ price is below' in text
+    assert [l for l in text.split('\n') if l.startswith('🟢 **S20**')][0].endswith('❗')
+    assert '**What changed**\nEnergy 0 → 1 · Technology 20 → 19' in text and len(text) < 4096
+
+
+def test_list_is_the_same_and_still_sent_when_trend_fails(job, monkeypatch):
+    us.run_month(now=MON)
+    with_trend = job['state']['months'][0]
+    job.update(state=None, sent=0)
+    def boom(*a):
+        raise OSError('down')
+    monkeypatch.setattr(us, 'trend', boom)
+    monkeypatch.setattr(us, 'fetch_sectors', boom)
+    assert us.run_month(now=MON)['new_list'] is True and job['sent'] == 1
+    assert job['state']['months'][0]['buy'] == with_trend['buy'] and 'weak' not in job['state']['months'][0]

@@ -56,11 +56,12 @@ function UsOrders({ title, color, rows, names, render }) {
 
 function UsStrongestView({ data }) {
   const [picked, setPicked] = React.useState(null);
-  const [ranks, setRanks] = React.useState(null);
+  const [live, setLive] = React.useState(null);   // today's ranks and trend marks
+  const ranks = live?.ranks, weak = live?.weak || [];
   const started = !!data?.started;
   React.useEffect(() => {
     if (!started) return;
-    fetch('/api/us-strongest/ranks').then(r => r.ok ? r.json() : null).then(d => d && setRanks(d.ranks)).catch(() => {});
+    fetch('/api/us-strongest/ranks').then(r => r.ok ? r.json() : null).then(d => d && setLive(d)).catch(() => {});
   }, [started]);
 
   if (data === false) return <div className="page"><div className="loading">Failed to load US strongest 20.</div></div>;
@@ -69,7 +70,7 @@ function UsStrongestView({ data }) {
   const next = `${usDate(data.next_list, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, 8:00 am`;
   const head = (
     <div className="page-head">
-      <div><h1 className="page-t">US strongest 20</h1><p className="page-sub">Next list: {next}{data.as_of ? ` · prices to ${usDate(data.as_of, { day: 'numeric', month: 'short' })}` : ''}</p></div>
+      <div><h1 className="page-t">US strongest 20</h1><p className="page-sub">Next list: {next}{data.as_of ? ` · prices to ${usDate(data.as_of, { day: 'numeric', month: 'short' })}` : ''}{live?.market ? ` · ${live.market.icon} ${live.market.text}` : ''}</p></div>
       <span className="pf-stage open">Paper only</span>
     </div>
   );
@@ -90,7 +91,7 @@ function UsStrongestView({ data }) {
     ['S&P 500', <UsPct v={total.SPY} />],
     ['Biggest fall', `${data.drop ? '−' : ''}${data.drop.toFixed(0)}%`, data.drop ? US_RED : 'var(--navy)'],
   ];
-  const stocks = data.stocks.map(s => ({ ...s, rank: ranks ? (ranks[s.t] ?? null) : s.rank })).sort((a, b) => (a.rank || 999) - (b.rank || 999));
+  const stocks = data.stocks.map(s => ({ ...s, rank: ranks ? (ranks[s.t] ?? null) : s.rank })).sort((a, b) => weak.includes(a.t) - weak.includes(b.t) || (a.rank || 999) - (b.rank || 999));
   return (
     <div className="page">{head}
       {data.warning && <div className="mt-card" style={{ padding: '11px 16px', marginBottom: 14, fontSize: 12.5, color: '#92400e', background: '#fffbeb' }}>{data.warning}</div>}
@@ -130,13 +131,13 @@ function UsStrongestView({ data }) {
       </div>}
 
       {stocks.length > 0 && <div className="mt-card">
-        <div className="card-head"><span className="card-head-t">The {stocks.length} stocks now</span><span className="card-head-c">{ranks ? 'red rank = past 40, due to be sold next month' : 'loading today’s ranks…'}</span></div>
+        <div className="card-head"><span className="card-head-t">The {stocks.length} stocks now</span><span className="card-head-c">{weak.length > 0 && <><b style={{ color: US_RED, fontSize: 14 }}>!</b> = below its SMA50 and SMA200 · </>}{ranks ? 'red rank = past 40, due to be sold next month' : 'loading today’s ranks…'}</span></div>
         <table className="mt">
           <thead><tr><th>Rank</th><th>Stock</th><th className="r">Shares</th><th className="r">Bought at</th><th className="r">Value</th><th className="r">Gain</th></tr></thead>
           <tbody>{stocks.map(s =>
             <tr key={s.t}>
               <td className="mono" style={{ color: s.rank && s.rank <= 40 ? 'var(--ink)' : US_RED, fontWeight: s.rank && s.rank <= 40 ? 400 : 700 }}>{s.rank ?? '—'}</td>
-              <td><b>{s.t}</b> <span style={{ color: 'var(--mut)', fontSize: 12 }}>{names[s.t]}</span></td>
+              <td><b>{s.t}</b> <span style={{ color: 'var(--mut)', fontSize: 12 }}>{names[s.t]}</span>{weak.includes(s.t) && <b style={{ color: US_RED, fontSize: 16, lineHeight: 1, marginLeft: 8 }}>!</b>}</td>
               <td className="r mono" style={{ color: 'var(--ink)' }}>{s.sh}</td>
               <td className="r mono" style={{ color: 'var(--ink)' }}>${s.cost.toFixed(2)}</td>
               <td className="r mono" style={{ color: 'var(--ink)' }}>{usMoney(s.value)}</td>
