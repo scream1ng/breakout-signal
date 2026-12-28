@@ -119,6 +119,12 @@ def _job_env(job_context: dict | None, source_fallback: str) -> dict:
     }
 
 
+def run_us_strongest(job_context: dict | None = None) -> dict:
+    """US Strongest 20 monthly list — first Monday 08:00 BKK. Makes one list a month at most."""
+    from app.core.us_strongest import run_month
+    return run_month(job_context)
+
+
 def run_eod_scan(job_context: dict | None = None) -> dict:
     """EOD watchlist scan — Mon-Fri 16:45 BKK (09:45 UTC)."""
     return _run('main.py', env_extra=_job_env(job_context, 'manual_job'))

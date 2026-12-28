@@ -49,6 +49,7 @@ DATABASE_URL: str = _database_url or _default_sqlite_url()
 
 # Notification channels
 DISCORD_WEBHOOK: str = os.getenv('DISCORD_WEBHOOK', '').strip()
+DISCORD_WEBHOOK_STRONGEST: str = os.getenv('DISCORD_WEBHOOK_STRONGEST', '').strip()   # US list channel
 OPS_API_TOKEN: str = os.getenv('OPS_API_TOKEN', '').strip()
 
 # Public URL used in notification links
