@@ -65,7 +65,7 @@ function NavIcon({ id }) {
 const NAV = [
   { group: 'Thai', items: [
     { id: 'chart', label: 'Chart' },
-    { id: 'screener', label: 'Screener' },
+    { id: 'screener', label: 'Sector' },
     { id: 'portfolio', label: 'Portfolio' }] },
   { group: 'World', items: [
     { id: 'us', label: 'US Top 20' },

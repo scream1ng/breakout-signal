@@ -296,16 +296,16 @@ function ScreenerPage({ UNIV }) {
  * the rotation map once real data is in. */
 function ScreenerView({ universe }) {
   if (universe === null || universe === undefined) {
-    return <div className="page"><div className="loading">Loading screener…</div></div>;
+    return <div className="page"><div className="loading">Loading sectors…</div></div>;
   }
   if (universe === false) {
-    return <div className="page"><div className="loading">Screener data unavailable.</div></div>;
+    return <div className="page"><div className="loading">Sector data unavailable.</div></div>;
   }
   if (!universe.total) {
     return (
       <div className="page">
-        <div className="page-head"><div><h1 className="page-t">Screener</h1>
-          <p className="page-sub">No screener universe yet — run an EOD scan to build the Relative Rotation Graph.</p></div></div>
+        <div className="page-head"><div><h1 className="page-t">Sector</h1>
+          <p className="page-sub">No sector data yet — run an EOD scan to build the Relative Rotation Graph.</p></div></div>
       </div>
     );
   }
