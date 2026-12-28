@@ -295,16 +295,26 @@ function App() {
         onRefresh={refreshAll} refreshing={refreshing} onHelp={() => setHelp(true)} />
 
       <div className="screen-body">
-        <NavRail active={tab} onNav={setTab} jobs={jobs} />
+        <NavRail active={tab === 'backtest' ? 'portfolio' : tab} onNav={setTab} jobs={jobs} />
 
         {tab === 'chart' &&
           <ChartWorkspace selected={chartSelected} onSelect={setSelected}
             watchlist={watchlist} intraday={intraday} fakeouts={fakeouts} eod={eod} />}
         {tab === 'screener'  && <ScreenerView universe={screener} />}
         {tab === 'macro'     && <MacroPage macro={macro} />}
-        {tab === 'portfolio' && <PortfolioView portfolio={portfolio} onSelect={openChart} />}
+        {(tab === 'portfolio' || tab === 'backtest') &&
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ width: '100%', maxWidth: 1400, margin: '0 auto', padding: '18px 22px 0' }}>
+              <div className="seg">
+                {[['portfolio', 'Portfolio'], ['backtest', 'Backtest']].map(([id, label]) =>
+                  <button key={id} className={`seg-b ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
+              </div>
+            </div>
+            {tab === 'portfolio'
+              ? <PortfolioView portfolio={portfolio} onSelect={openChart} />
+              : <BacktestView backtest={backtest} onSelect={openChart} />}
+          </div>}
         {tab === 'us'        && <UsStrongestView data={usTop} />}
-        {tab === 'backtest'  && <BacktestView backtest={backtest} onSelect={openChart} />}
         {tab === 'jobs'      &&
           <JobsView jobs={jobs} runs={recentRuns} running={running} onRun={runJob}
             onRunClick={setRunModal} onNotify={testNotify} notifying={notifying} log={log} />}
