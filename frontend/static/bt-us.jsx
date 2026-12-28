@@ -10,10 +10,10 @@ function UsPct({ v }) {
   return <span className="mono" style={{ color: v >= 0 ? US_GREEN : US_RED, fontWeight: 600 }}>{v >= 0 ? '+' : '−'}{Math.abs(v).toFixed(1)}%</span>;
 }
 
-function UsChart({ curve }) {
+function UsChart({ curve, lines = US_LINES }) {
   const w = 880, h = 240, L = 44;
-  const pts = [{ us: 1, SPY: 1, SPMO: 1 }, ...curve];
-  const vals = pts.flatMap(p => US_LINES.map(([k]) => (p[k] - 1) * 100));
+  const pts = [Object.fromEntries(lines.map(([k]) => [k, 1])), ...curve];
+  const vals = pts.flatMap(p => lines.map(([k]) => (p[k] - 1) * 100));
   const lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(hi - lo, 4);
   const step = [1, 2, 5, 10, 25, 50, 100, 200, 500].find(s => span / s <= 6) || 1000;
   const top = hi + span * 0.08, bot = lo - span * 0.08;
@@ -26,12 +26,12 @@ function UsChart({ curve }) {
   return (
     <div className="mt-card" style={{ padding: 16, marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--mut)', marginBottom: 6 }}>
-        {[...US_LINES].reverse().map(([k, name, c]) => <span key={k}><i style={{ display: 'inline-block', width: 16, height: 3, borderRadius: 2, background: c, marginRight: 6, verticalAlign: 'middle' }}></i>{name}</span>)}
+        {[...lines].reverse().map(([k, name, c]) => <span key={k}><i style={{ display: 'inline-block', width: 16, height: 3, borderRadius: 2, background: c, marginRight: 6, verticalAlign: 'middle' }}></i>{name}</span>)}
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Result since the start" style={{ fontSize: 11, fill: '#6a7a8c' }}>
         {grid.map(v => <g key={v}><line x1={L} x2={w - 10} y1={Y(v)} y2={Y(v)} stroke="#e6eaf0" /><text x="0" y={Y(v) + 4}>{v}%</text></g>)}
         {months.map(([d, i]) => <text key={d} x={X(i)} y={h - 4} textAnchor="middle">{usDate(d, { month: 'short' })}</text>)}
-        {US_LINES.map(([k, , c]) => <path key={k} fill="none" stroke={c} strokeWidth={k === 'us' ? 2.6 : 1.8} strokeLinejoin="round"
+        {lines.map(([k, , c]) => <path key={k} fill="none" stroke={c} strokeWidth={k === 'us' ? 2.6 : 1.8} strokeLinejoin="round"
           d={'M' + pts.map((p, i) => `${X(i).toFixed(1)} ${Y((p[k] - 1) * 100).toFixed(1)}`).join('L')} />)}
       </svg>
     </div>
@@ -198,4 +198,4 @@ function UsHelp() {
   );
 }
 
-Object.assign(window, { UsStrongestView, UsHelp });
+Object.assign(window, { UsStrongestView, UsHelp, UsChart, UsPct, usDate });

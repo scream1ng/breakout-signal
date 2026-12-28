@@ -95,12 +95,13 @@ _JOB_MAP: dict | None = None
 def _get_job_map() -> dict:
     global _JOB_MAP
     if _JOB_MAP is None:
-        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest
+        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest, run_dividend
         _JOB_MAP = {
             'eod_scan':      run_eod_scan,
             'intraday_scan': run_intraday_scan,
             'review_scan':   run_review_scan,
             'us_strongest':  run_us_strongest,
+            'dividend':      run_dividend,
         }
     return _JOB_MAP
 
@@ -156,8 +157,18 @@ def trigger_notification_test(channel: str, _: None = Depends(_require_ops_acces
             raise HTTPException(status_code=502, detail=f'US list test failed: {type(e).__name__}')
         return {'status': 'sent', 'channel': channel_name}
 
+    if channel_name == 'dividend':
+        from app.core.dividend import send_test
+        try:
+            send_test()
+        except RuntimeError as e:
+            raise HTTPException(status_code=502, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f'Dividend list test failed: {type(e).__name__}')
+        return {'status': 'sent', 'channel': channel_name}
+
     if channel_name != 'discord':
-        raise HTTPException(status_code=404, detail="Unknown channel. Valid: ['discord', 'strongest']")
+        raise HTTPException(status_code=404, detail="Unknown channel. Valid: ['discord', 'strongest', 'dividend']")
     if not DISCORD_WEBHOOK:
         raise HTTPException(status_code=400, detail='DISCORD_WEBHOOK is not configured')
 
