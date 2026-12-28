@@ -30,11 +30,11 @@ function LogoMark({ size = 22 }) {
   );
 }
 
-function Topbar({ schedulerRunning, date, onRefresh, refreshing, onHelp }) {
+function Topbar({ tab, schedulerRunning, date, onRefresh, refreshing, onHelp }) {
   return (
     <div className="tb">
       <div className="tb-logo"><LogoMark /> Breakout Signal</div>
-      <span className="tb-set">Thai SET</span>
+      <span className="tb-set">{MARKET[tab] || 'Thai SET'}</span>
       <div className="tb-r">
         <span className={`tb-dot ${schedulerRunning ? '' : 'off'}`}></span>
         <span>{schedulerRunning ? 'Scheduler running' : 'Scheduler stopped'}</span>
@@ -65,25 +65,33 @@ function NavIcon({ id }) {
 }
 
 const NAV = [
-  { id: 'chart', label: 'Chart' },
-  { id: 'screener', label: 'Screener' },
-  { id: 'macro', label: 'Macro' },
-  { id: 'portfolio', label: 'Portfolio' },
-  { id: 'us', label: 'US top 20' },
-  { id: 'backtest', label: 'Backtest' },
-  { id: 'jobs', label: 'Jobs' },
+  { group: 'Thai', items: [
+    { id: 'chart', label: 'Chart' },
+    { id: 'screener', label: 'Screener' },
+    { id: 'portfolio', label: 'Portfolio' },
+    { id: 'backtest', label: 'Backtest' }] },
+  { group: 'World', items: [
+    { id: 'us', label: 'US Top 20' },
+    { id: 'macro', label: 'Macro' }] },
 ];
+const MARKET = { us: 'US stocks · paper test', macro: 'World markets', jobs: 'All markets' };   // label beside the logo
 
 function NavRail({ active, onNav, jobs }) {
   const dotCls = (s) => s === 'running' ? 'rn' : (s === 'failed' || s === 'stale') ? 'fl' : s === 'completed' ? 'ok' : 'ny';
+  const item = (n) =>
+    <div key={n.id} className={`nr-i ${active === n.id ? 'act' : ''}`} onClick={() => onNav(n.id)}>
+      <span className="nr-ic"><NavIcon id={n.id} /></span>
+      <span className="nr-lb">{n.label}</span>
+    </div>;
   return (
     <div className="nr">
-      {NAV.map(n =>
-        <div key={n.id} className={`nr-i ${active === n.id ? 'act' : ''}`} onClick={() => onNav(n.id)}>
-          <span className="nr-ic"><NavIcon id={n.id} /></span>
-          <span className="nr-lb">{n.label}</span>
-        </div>)}
+      {NAV.map(g =>
+        <React.Fragment key={g.group}>
+          <div className="nr-g">{g.group}</div>
+          {g.items.map(item)}
+        </React.Fragment>)}
       <div className="nr-spacer"></div>
+      {item({ id: 'jobs', label: 'Jobs' })}
       {(jobs || []).map((j, i) =>
         <div key={i} className="nr-job" title={`${j.label}: ${j.status}`}>
           <span className={`nr-job-dot ${dotCls(j.status)}`}></span>
@@ -501,12 +509,12 @@ function JobsView({ jobs, runs, running, onRun, onRunClick, onNotify, notifying,
 }
 
 /* ═══════════════════════ HELP DRAWER (FAQ) ═══════════════════════ */
-function HelpDrawer({ onClose }) {
+function HelpDrawer({ onClose, us }) {
   return (
     <div className="hd-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="hd">
         <div className="hd-head"><span className="hd-t">Help & Reference</span><button className="hd-x" onClick={onClose}>×</button></div>
-        <div className="hd-body">
+        {us ? <window.UsHelp /> : <div className="hd-body">
           <div className="hd-sec">
             <h3>Schedule</h3>
             <div className="hd-kv"><span>Intraday scan</span><span className="mono">every 15 min · 10:30–16:15</span></div>
@@ -524,14 +532,13 @@ function HelpDrawer({ onClose }) {
           </div>
           <div className="hd-sec">
             <h3>Money management</h3>
-            <div className="hd-kv"><span>Stop loss</span><span className="mono">1 × ATR below entry</span></div>
+            <div className="hd-kv"><span>Stop loss</span><span className="mono">2 × ATR below entry</span></div>
             <div className="hd-kv"><span>TP1</span><span className="mono">+2 ATR · sell 30%</span></div>
             <div className="hd-kv"><span>TP2</span><span className="mono">+4 ATR · sell 30%</span></div>
-            <div className="hd-kv"><span>Breakeven</span><span className="mono">after 3 bars → SL to entry</span></div>
-            <div className="hd-kv"><span>Trail</span><span className="mono">exit rest below MA10</span></div>
+            <div className="hd-kv"><span>Trail</span><span className="mono">exit rest below SMA50</span></div>
             <div className="hd-kv"><span>Max risk</span><span className="mono">0.5% capital / position</span></div>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

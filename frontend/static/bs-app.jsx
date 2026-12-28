@@ -291,7 +291,7 @@ function App() {
   /* ── Render ──────────────────────────────────────────────── */
   return (
     <div className="screen">
-      <Topbar schedulerRunning={schedulerRunning} date={bkkDateIso()}
+      <Topbar tab={tab} schedulerRunning={schedulerRunning} date={bkkDateIso()}
         onRefresh={refreshAll} refreshing={refreshing} onHelp={() => setHelp(true)} />
 
       <div className="screen-body">
@@ -310,7 +310,7 @@ function App() {
             onRunClick={setRunModal} onNotify={testNotify} notifying={notifying} log={log} />}
       </div>
 
-      {help && <HelpDrawer onClose={() => setHelp(false)} />}
+      {help && <HelpDrawer us={tab === 'us'} onClose={() => setHelp(false)} />}
       {toast && <div className={`toast ${toast.ok ? 'ok' : 'err'}`}>{toast.msg}</div>}
       <RunModal run={runModal} onClose={() => setRunModal(null)} />
     </div>
