@@ -30,11 +30,10 @@ function LogoMark({ size = 22 }) {
   );
 }
 
-function Topbar({ tab, schedulerRunning, date, onRefresh, refreshing, onHelp }) {
+function Topbar({ schedulerRunning, date, onRefresh, refreshing, onHelp }) {
   return (
     <div className="tb">
       <div className="tb-logo"><LogoMark /> Breakout Signal</div>
-      <span className="tb-set">{MARKET[tab] || 'Thai SET'}</span>
       <div className="tb-r">
         <span className={`tb-dot ${schedulerRunning ? '' : 'off'}`}></span>
         <span>{schedulerRunning ? 'Scheduler running' : 'Scheduler stopped'}</span>
@@ -47,56 +46,37 @@ function Topbar({ tab, schedulerRunning, date, onRefresh, refreshing, onHelp }) 
   );
 }
 
-function NavIcon({ id }) {
-  const p = { width: 21, height: 21, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (id === 'chart')
-    return (<svg {...p}><line x1="7" y1="4" x2="7" y2="20"/><rect x="4.5" y="8" width="5" height="7" rx="1"/><line x1="16" y1="3" x2="16" y2="21"/><rect x="13.5" y="7" width="5" height="9" rx="1"/></svg>);
-  if (id === 'screener')
-    return (<svg {...p}><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/><circle cx="16" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>);
-  if (id === 'portfolio')
-    return (<svg {...p}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="3" y1="12.5" x2="21" y2="12.5"/></svg>);
-  if (id === 'dividend')
-    return (<svg {...p}><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5v9M9.5 7.5h3.2a2.2 2.2 0 0 1 0 4.4H9.5M9.5 11.9h3.6a2.3 2.3 0 0 1 0 4.6H9.5M11.5 6v12"/></svg>);
-  if (id === 'us')
-    return (<svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/><polyline points="13 7 17 3 21 7"/></svg>);
-  if (id === 'macro')
-    return (<svg {...p}><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M4.5 7.5a13 13 0 0 0 15 0"/><path d="M4.5 16.5a13 13 0 0 1 15 0"/></svg>);
-  return (<svg {...p}><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><polyline points="3 5.5 4 6.5 5.5 4.5"/><polyline points="3 11.5 4 12.5 5.5 10.5"/><circle cx="4" cy="18" r="0.6" fill="currentColor"/></svg>);
-}
-
-const NAV = [
-  { group: 'Thai', items: [
-    { id: 'chart', label: 'Chart' },
-    { id: 'screener', label: 'Sector' },
-    { id: 'portfolio', label: 'Breakout' },
-    { id: 'dividend', label: 'Dividend' }] },
-  { group: 'World', items: [
-    { id: 'us', label: 'US Top 20' },
-    { id: 'macro', label: 'Macro' }] },
-];
-const MARKET = { dividend: 'Thai SET · paper test', us: 'US stocks · paper test', macro: 'World markets', jobs: 'All markets' };   // label beside the logo
+/* Three strategies. Breakout has several pages, shown as tabs above the page. */
+const BREAKOUT_PAGES = [['chart', 'Chart'], ['screener', 'Sector'], ['portfolio', 'Paper trades'], ['backtest', 'Backtest']];
+const STRATEGIES = [['breakout', 'TH', 'Breakout'], ['dividend', 'TH', 'Dividend'], ['us', 'US', 'Top 20']];
 
 function NavRail({ active, onNav, jobs }) {
   const dotCls = (s) => s === 'running' ? 'rn' : (s === 'failed' || s === 'stale') ? 'fl' : s === 'completed' ? 'ok' : 'ny';
-  const item = (n) =>
-    <div key={n.id} className={`nr-i ${active === n.id ? 'act' : ''}`} onClick={() => onNav(n.id)}>
-      <span className="nr-ic"><NavIcon id={n.id} /></span>
-      <span className="nr-lb">{n.label}</span>
+  const item = ([id, market, label]) =>
+    <div key={id} className={`nr-i ${active === id ? 'act' : ''}`} onClick={() => onNav(id)}>
+      {market && <span className="nr-mk">{market}</span>}
+      <span className="nr-lb">{label}</span>
     </div>;
   return (
     <div className="nr">
-      {NAV.map(g =>
-        <React.Fragment key={g.group}>
-          <div className="nr-g">{g.group}</div>
-          {g.items.map(item)}
-        </React.Fragment>)}
+      {STRATEGIES.map(item)}
       <div className="nr-spacer"></div>
-      {item({ id: 'jobs', label: 'Jobs' })}
+      {item(['macro', null, 'Macro'])}
+      {item(['jobs', null, 'Jobs'])}
       {(jobs || []).map((j, i) =>
         <div key={i} className="nr-job" title={`${j.label}: ${j.status}`}>
           <span className={`nr-job-dot ${dotCls(j.status)}`}></span>
         </div>)}
       <div style={{ height: 10 }}></div>
+    </div>
+  );
+}
+
+function BreakoutTabs({ tab, onTab }) {
+  return (
+    <div className="br-tabs">
+      {BREAKOUT_PAGES.map(([id, label]) =>
+        <button key={id} className={`br-tab ${tab === id ? 'on' : ''}`} onClick={() => onTab(id)}>{label}</button>)}
     </div>
   );
 }
@@ -580,5 +560,5 @@ function RunModal({ run, onClose }) {
 }
 
 Object.assign(window, {
-  Topbar, NavRail, ChartWorkspace, RightPanel, BacktestView, PortfolioView, JobsView, HelpDrawer, RunModal,
+  Topbar, NavRail, BREAKOUT_PAGES, BreakoutTabs, ChartWorkspace, RightPanel, BacktestView, PortfolioView, JobsView, HelpDrawer, RunModal,
 });
