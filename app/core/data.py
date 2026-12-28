@@ -25,6 +25,12 @@ def _bkk_now() -> datetime:
     return datetime.now(BKK_TZ)
 
 
+def _settrade_time(seconds: pd.Series) -> pd.Series:
+    """SETTRADE epoch seconds → naive Bangkok time. A daily bar is stamped 00:00 BKK, which read
+    as UTC is 17:00 the day BEFORE — without this shift every session is dated one day early."""
+    return pd.to_datetime(seconds, unit='s') + pd.Timedelta(hours=7)
+
+
 def _cache_path(ticker: str) -> str:
     safe = ticker.replace('.', '_').replace('^', 'IDX_')
     return os.path.join(CACHE_DIR, f'{safe}.pkl')
@@ -89,7 +95,7 @@ def load_ticker(ticker: str, period: str = '2y', force: bool = False) -> pd.Data
             
         candles = market.get_candlestick(symbol=symbol, interval="1d", limit=500)
         df_new = pd.DataFrame(candles)
-        df_new['time'] = pd.to_datetime(df_new['time'], unit='s')
+        df_new['time'] = _settrade_time(df_new['time'])
         df_new.set_index('time', inplace=True)
         df_new.rename(columns={'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volume': 'Volume'}, inplace=True)
         df = df_new[['Open', 'High', 'Low', 'Close', 'Volume']].dropna().copy()
@@ -156,7 +162,7 @@ def load_intraday_ticker(
         candles = market.get_candlestick(symbol=symbol, interval=interval, limit=5000)
         df_new = pd.DataFrame(candles)
         if not df_new.empty and 'time' in df_new.columns:
-            df_new['time'] = pd.to_datetime(df_new['time'], unit='s')
+            df_new['time'] = _settrade_time(df_new['time'])
             df_new.set_index('time', inplace=True)
             df_new.rename(
                 columns={
