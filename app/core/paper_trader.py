@@ -134,6 +134,7 @@ def open_position(signal, cfg, now, open_positions, realized_pnl=0.0):
         'shares_remaining': shares,
         'atr':              round(atr, 4),
         'rsm':              round(float(signal.get('rsm', 0)), 1),
+        'smooth':           signal.get('smooth'),   # trend smoothness label, not a buy rule
         'criteria':         signal.get('criteria', 'Prime'),
         'kind':             signal.get('kind', 'Hz'),
         'sl':               round(entry_price - sl_d, 4),

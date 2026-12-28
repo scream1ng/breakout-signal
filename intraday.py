@@ -84,6 +84,7 @@ def _normalize_alert_state(saved: dict, date_str: str) -> dict:
                     proj_rvol_now=item.get('proj_rvol_now'),
                     rsm=item.get('rsm'),
                     stretch=item.get('stretch'),
+                    smooth=item.get('smooth'),
                     key=item.get('key') or _alert_key(ticker, level, item.get('kind')),
                     alerted_at=item.get('alerted_at'),
                 ))
@@ -554,6 +555,7 @@ def run():
             proj_rvol_now=proj_rv,
             rsm=rsm,
             stretch=w.get('stretch', 0),
+            smooth=w.get('smooth'),
             key=key_id,
             alerted_at=now.isoformat(timespec='seconds'),
         ))
@@ -569,6 +571,7 @@ def run():
             kind      = 'Hz' if w.get('kind') == 'hz' else 'TL',
             rsm       = rsm,
             stretch   = w.get('stretch', 0),
+            smooth    = w.get('smooth'),
             atr       = w.get('atr', 0),
             criteria  = crit,
             tl_angle  = w.get('tl_angle'),

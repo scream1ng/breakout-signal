@@ -38,6 +38,15 @@ def calc_rsm_series(s_arr: np.ndarray, b_arr: np.ndarray) -> np.ndarray:
     return rsm
 
 
+def calc_smoothness(closes, bars: int = 126) -> float | None:
+    """Trend smoothness 0–1: R² of log price against a straight line over ~6 months.
+    Label only — recorded on signals for later study, never used to decide a buy."""
+    c = np.asarray(closes, dtype=float)[-bars:]
+    if len(c) < bars or not (c > 0).all() or np.ptp(c) == 0:
+        return None
+    return round(float(np.corrcoef(np.arange(bars), np.log(c))[0, 1] ** 2), 2)
+
+
 def calc_live_rsm(
     closes: np.ndarray,
     bench: np.ndarray,
