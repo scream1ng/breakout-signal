@@ -1,5 +1,5 @@
 /* bs-app.jsx — Terminal shell with real API integration. */
-const { Topbar, NavRail, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, DividendView, HelpDrawer, RunModal } = window;
+const { Topbar, NavRail, BREAKOUT_PAGES, BreakoutTabs, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, DividendView, HelpDrawer, RunModal } = window;
 const { bkkDateIso, isMarketOpenOrLater, tickerText } = window.BS;
 
 const TABS = ['chart', 'screener', 'macro', 'portfolio', 'dividend', 'us', 'backtest', 'jobs'];
@@ -252,6 +252,10 @@ function App() {
   }, [tab]);
 
   /* ── Actions ─────────────────────────────────────────────── */
+  const inBreakout = BREAKOUT_PAGES.some(([id]) => id === tab);
+  const lastBreakout = React.useRef('chart');   // the Breakout button returns to the page last open
+  if (inBreakout) lastBreakout.current = tab;
+
   const openChart = (item) => { setSelected(item); setTab('chart'); };
 
   const runJob = async (name) => {
@@ -303,29 +307,23 @@ function App() {
   /* ── Render ──────────────────────────────────────────────── */
   return (
     <div className="screen">
-      <Topbar tab={tab} schedulerRunning={schedulerRunning} date={bkkDateIso()}
+      <Topbar schedulerRunning={schedulerRunning} date={bkkDateIso()}
         onRefresh={refreshAll} refreshing={refreshing} onHelp={() => setHelp(true)} />
 
       <div className="screen-body">
-        <NavRail active={tab === 'backtest' ? 'portfolio' : tab} onNav={setTab} jobs={jobs} />
+        <NavRail active={inBreakout ? 'breakout' : tab} onNav={(id) => setTab(id === 'breakout' ? lastBreakout.current : id)} jobs={jobs} />
 
-        {tab === 'chart' &&
-          <ChartWorkspace selected={chartSelected} onSelect={setSelected}
-            watchlist={watchlist} intraday={intraday} fakeouts={fakeouts} eod={eod} />}
-        {tab === 'screener'  && <ScreenerView universe={screener} />}
-        {tab === 'macro'     && <MacroPage macro={macro} />}
-        {(tab === 'portfolio' || tab === 'backtest') &&
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ width: '100%', maxWidth: 1400, margin: '0 auto', padding: '18px 22px 0' }}>
-              <div className="seg">
-                {[['portfolio', 'Paper trades'], ['backtest', 'Backtest']].map(([id, label]) =>
-                  <button key={id} className={`seg-b ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
-              </div>
-            </div>
-            {tab === 'portfolio'
-              ? <PortfolioView portfolio={portfolio} onSelect={openChart} />
-              : <BacktestView backtest={backtest} onSelect={openChart} />}
+        {inBreakout &&
+          <div className="br">
+            <BreakoutTabs tab={tab} onTab={setTab} />
+            {tab === 'chart' &&
+              <ChartWorkspace selected={chartSelected} onSelect={setSelected}
+                watchlist={watchlist} intraday={intraday} fakeouts={fakeouts} eod={eod} />}
+            {tab === 'screener'  && <ScreenerView universe={screener} />}
+            {tab === 'portfolio' && <PortfolioView portfolio={portfolio} onSelect={openChart} />}
+            {tab === 'backtest'  && <BacktestView backtest={backtest} onSelect={openChart} />}
           </div>}
+        {tab === 'macro'     && <MacroPage macro={macro} />}
         {tab === 'dividend'  && <DividendView data={dividend} />}
         {tab === 'us'        && <UsStrongestView data={usTop} />}
         {tab === 'jobs'      &&
