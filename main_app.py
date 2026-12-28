@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.storage.db import init_db
 from app.scheduler.runner import get_scheduler, register_jobs
-from app.api import system, portfolio, signals, trades, scan, macro, financials
+from app.api import system, portfolio, signals, trades, scan, macro, financials, us_strongest
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,6 +51,7 @@ def _frontend_asset_version() -> str:
         os.path.join(STATIC_DIR, 'bs-views.jsx'),
         os.path.join(STATIC_DIR, 'bt-screener.jsx'),
         os.path.join(STATIC_DIR, 'bt-macro.jsx'),
+        os.path.join(STATIC_DIR, 'bt-us.jsx'),
         os.path.join(STATIC_DIR, 'bs-app.jsx'),
     ]
     latest_mtime = 0
@@ -107,6 +108,7 @@ app.include_router(trades.router,    prefix='/api', tags=['Trades'])
 app.include_router(scan.router,      prefix='/api', tags=['Scan'])
 app.include_router(macro.router,     prefix='/api', tags=['Macro'])
 app.include_router(financials.router, prefix='/api', tags=['Financials'])
+app.include_router(us_strongest.router, prefix='/api', tags=['US Strongest 20'])
 
 # ── Static file mounts ────────────────────────────────────────────────────────
 app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
@@ -135,7 +137,7 @@ def spa(full_path: str = ''):
             html = f.read()
 
         asset_version = _frontend_asset_version()
-        for fname in ('style.css', 'app.js', 'bs-data.jsx', 'bs-views.jsx', 'bt-screener.jsx', 'bt-macro.jsx', 'bs-app.jsx'):
+        for fname in ('style.css', 'app.js', 'bs-data.jsx', 'bs-views.jsx', 'bt-screener.jsx', 'bt-macro.jsx', 'bt-us.jsx', 'bs-app.jsx'):
             html = html.replace(f'/static/{fname}', f'/static/{fname}?v={asset_version}')
         return HTMLResponse(html)
     return {'detail': 'Frontend not found — run from project root'}

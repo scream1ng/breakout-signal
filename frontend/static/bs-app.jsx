@@ -1,8 +1,8 @@
 /* bs-app.jsx — Terminal shell with real API integration. */
-const { Topbar, NavRail, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, HelpDrawer, RunModal } = window;
+const { Topbar, NavRail, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, HelpDrawer, RunModal } = window;
 const { bkkDateIso, isMarketOpenOrLater, tickerText } = window.BS;
 
-const TABS = ['chart', 'screener', 'macro', 'portfolio', 'backtest', 'jobs'];
+const TABS = ['chart', 'screener', 'macro', 'portfolio', 'us', 'backtest', 'jobs'];
 
 const JOB_DEFS = [
   { name: 'intraday_scan', label: 'Intraday Scan',  next_key: 'intraday_scan' },
@@ -35,6 +35,8 @@ function buildJobs(lastRuns, nextRuns) {
 
 function App() {
   const [tab, setTab] = React.useState(() => {
+    const linked = new URLSearchParams(window.location.search).get('tab');   // links from Discord
+    if (TABS.includes(linked)) return linked;
     const saved = localStorage.getItem('bs_tab');
     return TABS.includes(saved) ? saved : 'chart';
   });
@@ -50,6 +52,7 @@ function App() {
   const [macro, setMacro] = React.useState(null);
   const [watchlist, setWatchlist] = React.useState(null);
   const [portfolio, setPortfolio] = React.useState(null);
+  const [usTop, setUsTop] = React.useState(null);
   const [running, setRunning] = React.useState({});
   const [notifying, setNotifying] = React.useState({});
   const [log, setLog] = React.useState([]);
@@ -180,6 +183,15 @@ function App() {
     } catch (e) { pushLog(`ERROR loadPortfolio: ${e.message}`); setPortfolio(false); return false; }
   };
 
+  const loadUsTop = async () => {
+    try {
+      const r = await fetch('/api/us-strongest');
+      if (!r.ok) throw new Error(r.statusText);
+      setUsTop(await r.json());
+      return true;
+    } catch (e) { pushLog(`ERROR loadUsTop: ${e.message}`); setUsTop(false); return false; }
+  };
+
   const loadCore = () => Promise.all([loadSystem(), loadSignals(), loadScanLatest()])
     .then(results => results.every(Boolean));
 
@@ -225,6 +237,7 @@ function App() {
     if (tab === 'macro'     && macro     === null) loadMacro();
     if (tab === 'backtest'  && backtest  === null) loadBacktest();
     if (tab === 'portfolio' && portfolio === null) loadPortfolio();
+    if (tab === 'us'        && usTop     === null) loadUsTop();
   }, [tab]);
 
   /* ── Actions ─────────────────────────────────────────────── */
@@ -267,6 +280,7 @@ function App() {
       if (tab === 'macro')     tasks.push(loadMacro());
       if (tab === 'backtest')  tasks.push(loadBacktest());
       if (tab === 'portfolio') tasks.push(loadPortfolio());
+      if (tab === 'us')        tasks.push(loadUsTop());
       const ok = (await Promise.all(tasks)).every(Boolean);
       showToast(ok ? 'Data refreshed' : 'Some data failed to load', ok);
       pushLog(ok ? 'Refresh complete' : 'Refresh partial — check log');
@@ -289,6 +303,7 @@ function App() {
         {tab === 'screener'  && <ScreenerView universe={screener} />}
         {tab === 'macro'     && <MacroPage macro={macro} />}
         {tab === 'portfolio' && <PortfolioView portfolio={portfolio} onSelect={openChart} />}
+        {tab === 'us'        && <UsStrongestView data={usTop} />}
         {tab === 'backtest'  && <BacktestView backtest={backtest} onSelect={openChart} />}
         {tab === 'jobs'      &&
           <JobsView jobs={jobs} runs={recentRuns} running={running} onRun={runJob}
