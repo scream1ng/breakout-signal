@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.parse
 import urllib.request
 from contextlib import asynccontextmanager
 
@@ -95,7 +96,7 @@ def list_signals(source: str = 'eod', label: str = '', min_rsm: float = 0.0,
     if source == 'intraday':
         rows = _get('signals').get('alerted_today', [])
         keys = ('ticker', 'sector', 'criteria', 'kind', 'level', 'close',
-                'rsm', 'proj_rvol', 'stretch', 'alerted_at')
+                'rsm', 'proj_rvol', 'stretch', 'smooth', 'alerted_at')
     elif source == 'eod':
         rows = _get('scan/latest').get('signals', [])
         keys = ('ticker', 'sector', 'criteria', 'kind', 'date', 'bp', 'close',
@@ -200,6 +201,39 @@ def get_job_health(limit: int = 10) -> dict:
         'failures': failures[:_cap(limit)],
         **_trim(history, keys, limit),
     }
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_chart(ticker: str, bars: int = 126) -> dict:
+    """Daily chart of one stock as numbers, oldest first, up to 250 bars.
+
+    Stored bars come from the last EOD scan. `live` is today's still-forming
+    bar during market hours, or null. `breakout_lines` are the price levels
+    that currently end at the last stored bar.
+    """
+    d = _get('chart/' + urllib.parse.quote(ticker.strip().upper(), safe=''))
+    candles = d.get('candles') or []
+    if not candles:
+        return {'error': f'no chart for {ticker}'}
+    cols = ('ema20', 'sma50', 'sma200', 'rsm')
+    series = {c: d.get(c) or [] for c in cols}
+    rows = [[c['d'], c['o'], c['h'], c['l'], c['c'], c['rv']]
+            + [series[k][c['i']] if c['i'] < len(series[k]) else None for k in cols]
+            for c in candles[-max(1, min(int(bars), 250)):]]
+    last = candles[-1]['i']
+    lines = {round(ln['ys'][-1], 4) for key in ('hz_fast', 'hz_slow', 'tl_fast', 'tl_slow')
+             for ln in d.get(key) or [] if ln.get('xs') and ln['xs'][-1] == last}
+    return {'ticker': d.get('ticker'), 'name': d.get('desc'), 'sector': d.get('sector'),
+            'columns': ['date', 'open', 'high', 'low', 'close', 'rvol', *cols],
+            'rows': rows, 'live': d.get('live'), 'breakout_lines': sorted(lines)}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_financials(ticker: str) -> dict:
+    """Income statement, balance sheet and cash flow for one stock, by quarter
+    and year, in million THB. From Yahoo Finance, which has gaps for Thai
+    stocks: a missing line means unknown, not zero."""
+    return _get('financials/' + urllib.parse.quote(ticker.strip().upper(), safe=''))
 
 
 # ── HTTP transport ────────────────────────────────────────────────────────────
