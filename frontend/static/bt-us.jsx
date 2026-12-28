@@ -148,4 +148,53 @@ function UsStrongestView({ data }) {
   );
 }
 
-Object.assign(window, { UsStrongestView });
+/* FAQ panel shown instead of the Thai help when this page is open */
+const US_FAQ = [
+  ['What is it?', [
+    'A list of the 20 US stocks that rose the most over the past year, picked from the S&P 500 (about 500 of the biggest US companies).',
+    'It is a paper test with $20,000. No real money is used and no orders are placed for you.']],
+  ['How does it pick stocks?', [
+    'Once a month it ranks every stock by its 12-month gain, leaving out the latest month. Rank 1 rose the most.',
+    'It only looks at price. It does not look at profits or news, and it cannot know which stocks will rise next.']],
+  ['What do Buy, Sell and Keep mean?', [
+    'Buy: the strongest stocks you do not own yet, until you hold 20.',
+    'Sell: a stock you own has dropped below rank 40. Sell all of it.',
+    'Keep: still in the top 40. Do nothing.']],
+  ['How much of each?', [
+    'The first month splits the money into 20 equal parts, about $1,000 each. After that, the money from the stocks sold is split equally between the new ones.',
+    'Amounts are not exactly equal, because it buys whole shares only. If one share costs too much, that place stays empty until next month.']],
+  ['When do I buy?', [
+    'The same evening as the message, when the US market opens. If it is a US holiday, the next trading day. The message always shows the time.',
+    'The price will be a little different from the message. In past tests about 9 in 10 were within 2%. If a stock opens much higher, buy fewer shares.',
+    'One or two days late made little difference in past tests.']],
+  ['When do I sell?', [
+    'Only when a monthly message says Sell. There is no stop loss, so a stock can fall a long way before the next list.',
+    'A red rank on this page means the stock is past 40 now. It is sold next month if it is still past 40.']],
+  ['Does it make money?', [
+    'In a 5-year test to December 2026 it made 107% after costs. The S&P 500 made 66% and the SPMO fund 111%.',
+    'Over 10 years it made 240%, less than the S&P 500 (283%) and SPMO (430%). It also fell 52% at its worst.',
+    'These are tests on past prices, before tax. Real results can be worse, and you can lose money.']],
+  ['Should I use real money?', [
+    'Not yet. Watch it here against the S&P 500 and SPMO for at least a year. If it cannot beat SPMO, that fund is the easier choice.']],
+];
+
+function UsHelp() {
+  return (
+    <div className="hd-body">
+      <div className="hd-sec">
+        <h3>US strongest 20 · each month</h3>
+        <div className="hd-kv"><span>List arrives on Discord</span><span className="mono">first Monday · 8:00 am</span></div>
+        <div className="hd-kv"><span>Buy and sell</span><span className="mono">same evening · 9:30 pm</span></div>
+        <div className="hd-kv"><span>In US summer time</span><span className="mono">same evening · 8:30 pm</span></div>
+        <p className="hd-note">Bangkok time. US summer time runs from mid-March to early November.</p>
+      </div>
+      {US_FAQ.map(([q, a]) =>
+        <div key={q} className="hd-sec">
+          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--navy)', marginBottom: 6 }}>{q}</div>
+          {a.map(t => <p key={t} style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--ink)', margin: '0 0 6px' }}>{t}</p>)}
+        </div>)}
+    </div>
+  );
+}
+
+Object.assign(window, { UsStrongestView, UsHelp });
