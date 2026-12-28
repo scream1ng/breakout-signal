@@ -12,8 +12,11 @@ import pandas as pd
 warnings.filterwarnings('ignore')
 
 
-def fetch_tv_stocks(cfg: dict) -> list[dict]:
-    """Return list of dicts {ticker, desc, sector, price} that pass the pre-screen."""
+def fetch_tv_stocks(cfg: dict, prescreen: bool = True) -> list[dict]:
+    """Return list of dicts {ticker, desc, sector, price} that pass the pre-screen.
+
+    prescreen=False returns every share: a backtest must not pick stocks by today's price,
+    trading volume or strength."""
     min_turnover = cfg['min_turnover']
     min_price    = float(cfg.get('min_price', 0.50))
     print('  Fetching SET stocks from TradingView...')
@@ -38,11 +41,7 @@ def fetch_tv_stocks(cfg: dict) -> list[dict]:
         price   = d[3] or 0; avg_vol = d[4] or 0; sma50 = d[5]
         if any(x in ticker for x in ['.F', '.R', '-W', '-R']):
             continue
-        if price < min_price:
-            continue
-        if price * avg_vol < min_turnover:
-            continue
-        if sma50 and price < sma50:
+        if prescreen and (price < min_price or price * avg_vol < min_turnover or (sma50 and price < sma50)):
             continue
         rows.append({'ticker': f'{ticker}.BK', 'desc': desc or ticker,
                      'sector': sector, 'price': price})

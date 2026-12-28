@@ -284,6 +284,8 @@ py -m tests.test_settrade
 | 10:30–12:30, 14:00–16:15 every 15 min | 03:30–05:30, 07:00–09:15 | `intraday_scan` |
 | 16:25 | 09:25 | `review_scan` (fakeout check) |
 | 16:45 | 09:45 | `eod_scan` |
+| 17:40 | 10:40 | `live_backtest` (Backtest tab: the paper rules, day by day) |
+| 08:20, 08:50 | 01:20, 01:50 | `strong_calm` (makes a list once a month, after the 10th trading day) |
 
 Every job writes `JobRun` row to DB — visible in real-time on Dashboard tab.
 

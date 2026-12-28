@@ -247,6 +247,8 @@ def register_jobs() -> None:
         run_review_scan_notify,
         run_us_strongest,
         run_dividend,
+        run_strong_calm,
+        run_live_backtest,
     )
 
     scheduler = get_scheduler()
@@ -298,6 +300,24 @@ def register_jobs() -> None:
         args=['dividend', run_dividend],
         day_of_week='mon-fri', hour=1, minute='5,35',
         id='dividend', replace_existing=True,
+    )
+
+    # ── Thai Strong 10: Mon-Fri 01:20 UTC = 08:20 BKK ────────────────────────
+    # Does nothing except on the morning after the month's 10th trading day.
+    # The 08:50 slot only does something if 08:20 failed or was missed.
+    scheduler.add_job(
+        _tracked, 'cron',
+        args=['strong_calm', run_strong_calm],
+        day_of_week='mon-fri', hour=1, minute='20,50',
+        id='strong_calm', replace_existing=True,
+    )
+
+    # ── Backtest tab: Mon-Fri 10:40 UTC = 17:40 BKK, well after the EOD scan ──
+    scheduler.add_job(
+        _tracked, 'cron',
+        args=['live_backtest', run_live_backtest],
+        day_of_week='mon-fri', hour=10, minute=40,
+        id='live_backtest', replace_existing=True,
     )
 
     logger.info('Registered %d jobs', len(scheduler.get_jobs()))

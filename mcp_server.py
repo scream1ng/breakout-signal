@@ -69,8 +69,8 @@ def _trim(rows: list[dict], keys: tuple[str, ...], limit: int) -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 def get_scan_summary() -> dict:
-    """Latest EOD scan: date, universe size, signal/watchlist counts, and the
-    overall backtest stats for that run. Start here to see how fresh data is."""
+    """Latest EOD scan: date, universe size and signal/watchlist counts.
+    Start here to see how fresh data is. For past results use get_backtest."""
     d = _get('scan/latest')
     return {
         'date': d.get('date'),
@@ -78,7 +78,6 @@ def get_scan_summary() -> dict:
         'n_stocks': d.get('n_stocks'),
         'n_signals': d.get('n_signals'),
         'n_watching': d.get('n_watching'),
-        'overall_bt': d.get('overall_bt'),
         'base_url': BASE,
     }
 
@@ -138,25 +137,24 @@ def get_watchlist(ma_group: str = '', min_rsm: float = 0.0,
 @mcp.tool(annotations=READ_ONLY)
 def get_backtest(ticker: str = '', sort_by: str = 'pnl_pct',
                  limit: int = 25) -> dict:
-    """Per-ticker backtest results from the last EOD scan.
+    """Backtest of the paper-trading rules, day by day with one cash account (last ~2 years).
 
-    ticker: one symbol (e.g. TOP) returns its full row including the per-label
-            breakdown. Empty returns a ranked slice.
-    sort_by: pnl_pct, wr, trades, or rsm.
+    ticker: one symbol (e.g. TOP) returns its row. Empty returns a ranked slice.
+    sort_by: pnl_pct, wr, or trades. pnl_pct is % of the whole account.
     """
-    d = _get('backtest')
-    rows = d.get('rows', [])
+    d = _get('backtest').get('live')
+    if not d:
+        return {'error': 'no backtest yet; it runs on weekdays at 17:40 Bangkok time'}
+    rows = d['rows']
     if ticker:
         want = ticker.strip().upper().removesuffix('.BK')
         match = next((r for r in rows if str(r.get('ticker', '')).upper() == want), None)
-        return match or {'error': f'{want} not in the last scan universe',
-                         'universe_size': len(rows)}
-    if sort_by not in ('pnl_pct', 'wr', 'trades', 'rsm'):
-        return {'error': 'sort_by must be pnl_pct, wr, trades, or rsm'}
+        return match or {'error': f'{want} had no trades in this backtest'}
+    if sort_by not in ('pnl_pct', 'wr', 'trades'):
+        return {'error': 'sort_by must be pnl_pct, wr, or trades'}
     rows = sorted(rows, key=lambda r: r.get(sort_by) or 0, reverse=True)
-    keys = ('ticker', 'sector', 'trades', 'wr', 'pnl_pct', 'rsm',
-            'has_signal', 'has_pending')
-    return {'date': d.get('date'), 'overall_bt': d.get('overall_bt'),
+    keys = ('ticker', 'trades', 'open', 'wr', 'avg_win', 'avg_loss', 'pnl_pct')
+    return {'from': d['from'], 'to': d['to'], 'overall': d['overall'],
             'sort_by': sort_by, **_trim(rows, keys, limit)}
 
 

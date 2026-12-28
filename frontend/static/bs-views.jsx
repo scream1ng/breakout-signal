@@ -46,9 +46,9 @@ function Topbar({ schedulerRunning, date, onRefresh, refreshing, onHelp }) {
   );
 }
 
-/* Three strategies. Breakout has several pages, shown as tabs above the page. */
+/* Four strategies. Breakout has several pages, shown as tabs above the page. */
 const BREAKOUT_PAGES = [['chart', 'Chart'], ['screener', 'Sector'], ['portfolio', 'Paper trades'], ['backtest', 'Backtest']];
-const STRATEGIES = [['breakout', 'TH', 'Breakout'], ['dividend', 'TH', 'Dividend'], ['us', 'US', 'Top 20']];
+const STRATEGIES = [['breakout', 'TH', 'Breakout'], ['dividend', 'TH', 'Dividend'], ['strong', 'TH', 'Strong 10'], ['us', 'US', 'Top 20']];
 
 function NavRail({ active, onNav, jobs }) {
   const dotCls = (s) => s === 'running' ? 'rn' : (s === 'failed' || s === 'stale') ? 'fl' : s === 'completed' ? 'ok' : 'ny';
@@ -203,104 +203,63 @@ function ChartWorkspace({ selected, onSelect, watchlist, intraday, fakeouts, eod
 
 /* ═══════════════════════ BACKTEST ═══════════════════════ */
 function BacktestView({ backtest, onSelect }) {
-  const [crit, setCrit] = React.useState('Prime');
   const [sort, setSort] = React.useState('pnl_pct');
   const [dir, setDir] = React.useState(-1);
-
-  const rows = React.useMemo(() => backtest ? (backtest.rows || []) : [], [backtest]);
-  const overall = React.useMemo(() => backtest ? backtest.overall_bt : null, [backtest]);
-
-  const stats = React.useMemo(() => {
-    if (crit === 'Prime') return overall;
-    const typed = rows.map(r => r.by_type?.[crit]).filter(Boolean).filter(x => x.n > 0);
-    if (!typed.length) return null;
-    const n = typed.reduce((s, x) => s + x.n, 0);
-    const nw = typed.reduce((s, x) => s + Math.round(x.n * x.wr / 100), 0);
-    const pnl = typed.reduce((s, x) => s + (x.pnl_capital || 0), 0);
-    const wins = typed.filter(x => x.avg_win != null).map(x => x.avg_win);
-    const losses = typed.filter(x => x.avg_loss != null).map(x => x.avg_loss);
-    return { n_trades: n, wr: n ? Math.round(nw / n * 1000) / 10 : 0, pnl_pct: Math.round(pnl * 10) / 10,
-      avg_win: wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0,
-      avg_loss: losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0 };
-  }, [crit, rows, overall]);
-
-  const sorted = React.useMemo(() => {
-    const arr = [...rows];
-    arr.sort((a, b) => {
-      if (sort === 'ticker') return dir * (a.ticker < b.ticker ? -1 : 1);
-      let av = a[sort] ?? 0, bv = b[sort] ?? 0;
-      if (crit !== 'Prime') {
-        const km = { pnl_pct: 'pnl_capital', wr: 'wr', trades: 'n' };
-        const ck = km[sort];
-        if (ck) { av = a.by_type?.[crit]?.[ck] ?? -9999; bv = b.by_type?.[crit]?.[ck] ?? -9999; }
-      }
-      return dir * (av - bv);
-    });
-    return arr;
-  }, [rows, sort, dir, crit]);
-
-  if (!backtest) return <div className="page"><div className="loading">Loading backtest…</div></div>;
+  if (!backtest && backtest !== false) return <div className="page"><div className="loading">Loading backtest…</div></div>;
   if (backtest === false) return <div className="page"><div className="loading">Failed to load backtest.</div></div>;
 
-  const opts = ['Prime', 'STR', 'RVOL', 'RSM', 'SMA50'];
-  const getN = (r) => crit === 'Prime' ? r.trades : r.by_type?.[crit]?.n ?? null;
-  const getWr = (r) => crit === 'Prime' ? r.wr : r.by_type?.[crit]?.wr ?? null;
-  const getAW = (r) => crit === 'Prime' ? r.by_type?.Prime?.avg_win : r.by_type?.[crit]?.avg_win;
-  const getAL = (r) => crit === 'Prime' ? r.by_type?.Prime?.avg_loss : r.by_type?.[crit]?.avg_loss;
-  const getPnl = (r) => crit === 'Prime' ? r.pnl_pct : r.by_type?.[crit]?.pnl_capital ?? null;
+  const live = backtest.live;
+  const day = (iso) => new Date(iso + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const head = (
+    <div className="page-head">
+      <div><h1 className="page-t">Backtest</h1><p className="page-sub">{live ? `The paper-trading rules, day by day · ${day(live.from)} to ${day(live.to)} · ${live.overall.n_stocks} stocks tested` : 'The paper-trading rules, day by day'}</p></div>
+    </div>
+  );
+  if (!live) return (
+    <div className="page">{head}
+      <div className="mt-card" style={{ padding: '44px 20px', textAlign: 'center', color: 'var(--mut)', fontSize: 13.5 }}>
+        No result yet. It is made on weekdays at 17:40.
+      </div>
+    </div>
+  );
+
+  const o = live.overall;
+  const pct = (v, d = 1) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%`;
+  const color = (v) => v >= 0 ? 'var(--green)' : 'var(--red)';
+  const SC = [
+    ['Account result', pct(o.pnl_pct), color(o.pnl_pct)], ['SET index', pct(o.set_pct), color(o.set_pct)], ['Biggest fall', pct(o.worst_drop), 'var(--red)'],
+    ['Closed trades', fmt0(o.n_trades), 'var(--navy)'], ['Win rate', fmt1(o.wr) + '%', 'var(--navy)'],
+    ['Avg win / loss', `${pct(o.avg_win, 0)} / ${pct(o.avg_loss, 0)}`, 'var(--navy)'],
+  ];
+  const rows = [...live.rows].sort((a, b) => sort === 'ticker' ? dir * (a.ticker < b.ticker ? -1 : 1) : dir * ((a[sort] ?? -1) - (b[sort] ?? -1)));
   const onSort = (k, defDir = -1) => sort === k ? setDir(d => -d) : (setSort(k), setDir(defDir));
   const arrow = (k) => sort === k ? dir < 0 ? ' ▼' : ' ▲' : '';
-
-  const SC = [
-    { l: 'Total trades', v: stats ? fmt0(stats.n_trades) : '—', c: 'var(--navy)' },
-    { l: 'Win rate', v: stats ? fmt1(stats.wr) + '%' : '—', c: stats && stats.wr >= 55 ? 'var(--green)' : 'var(--navy)' },
-    { l: 'Total PnL', v: stats ? (stats.pnl_pct > 0 ? '+' : '') + fmt1(stats.pnl_pct) + '%' : '—', c: stats && stats.pnl_pct >= 0 ? 'var(--green)' : 'var(--red)' },
-    { l: 'Avg win', v: stats ? '+' + fmt1(stats.avg_win) + '%' : '—', c: 'var(--green)' },
-    { l: 'Avg loss', v: stats ? fmt1(stats.avg_loss) + '%' : '—', c: 'var(--red)' },
-  ];
-
   return (
-    <div className="page">
-      <div className="page-head">
-        <div><h1 className="page-t">Backtest</h1><p className="page-sub">Per-symbol breakout performance · as of {backtest.date}</p></div>
+    <div className="page">{head}
+      <div className="sc-row" style={{ gridTemplateColumns: 'repeat(6,1fr)' }}>
+        {SC.map(([l, v, c]) => <div key={l} className="sc"><div className="sc-v mono" style={{ color: c }}>{v}</div><div className="sc-l">{l}</div></div>)}
       </div>
-
-      <div className="seg-bar">
-        <span className="seg-lbl" style={{ marginLeft: 0 }}>Criteria</span>
-        <div className="chips">
-          {opts.map(c => <button key={c} className={`mpill c${c} ${crit === c ? 'on' : ''}`} onClick={() => setCrit(c)}>{c}</button>)}
-        </div>
-      </div>
-
-      <div className="sc-row" style={{ gridTemplateColumns: 'repeat(5,1fr)' }}>
-        {SC.map((s, i) => <div key={i} className="sc"><div className="sc-v mono" style={{ color: s.c }}>{s.v}</div><div className="sc-l">{s.l}</div></div>)}
-      </div>
-
       <div className="mt-card">
+        <div className="card-head"><span className="card-head-t">By stock</span><span className="card-head-c">after fees · result is % of the whole account</span></div>
         <table className="mt">
           <thead><tr>
             <th className="sortable" onClick={() => onSort('ticker', 1)}>Ticker{arrow('ticker')}</th>
-            <th className="r sortable" onClick={() => onSort('trades')}>Trades{arrow('trades')}</th>
+            <th className="r sortable" onClick={() => onSort('trades')}>Closed trades{arrow('trades')}</th>
             <th className="r sortable" onClick={() => onSort('wr')}>Win %{arrow('wr')}</th>
-            <th className="r">Avg Win</th><th className="r">Avg Loss</th>
-            <th className="r sortable" onClick={() => onSort('pnl_pct')}>PnL{arrow('pnl_pct')}</th>
-            <th className="r sortable" onClick={() => onSort('rsm')}>RSM{arrow('rsm')}</th>
+            <th className="r">Avg win</th><th className="r">Avg loss</th>
+            <th className="r sortable" onClick={() => onSort('pnl_pct')}>Result{arrow('pnl_pct')}</th>
           </tr></thead>
           <tbody>
-            {sorted.length === 0 && <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--mut3)', padding: 22 }}>No backtest data — run EOD scan first</td></tr>}
-            {sorted.map((r, i) => {
-              const n = getN(r), wr = getWr(r), aw = getAW(r), al = getAL(r), pnl = getPnl(r);
-              return (
-                <tr key={i}>
-                  <td><button className="mt-tk" onClick={() => onSelect && onSelect(r)}>{tickerText(r)}</button></td>
-                  <td className="r mono dm">{n ?? '—'}</td>
-                  <td className="r mono"><span className={wr >= 55 ? 'g' : 'dm'}>{n ? fmt1(wr) + '%' : '—'}</span></td>
-                  <td className="r mono dm">{aw != null && aw !== 0 ? '+' + fmt2(aw) + '%' : '—'}</td>
-                  <td className="r mono dm">{al != null && al !== 0 ? fmt2(al) + '%' : '—'}</td>
-                  <td className="r mono"><span className={(pnl ?? 0) >= 0 ? 'g' : 'r'}>{pnl != null ? (pnl > 0 ? '+' : '') + fmt1(pnl) + '%' : '—'}</span></td>
-                  <td className="r mono"><span className={r.rsm >= 80 ? 'b' : 'dm'}>{fmt0(r.rsm)}</span></td>
-                </tr>);
-            })}
+            {rows.length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center', color: 'var(--mut3)', padding: 22 }}>No trades in this period</td></tr>}
+            {rows.map(r =>
+              <tr key={r.ticker}>
+                <td><button className="mt-tk" onClick={() => onSelect && onSelect(r)}>{r.ticker}</button>{r.open > 0 && <span style={{ color: 'var(--mut)', fontSize: 12, marginLeft: 8 }}>holding</span>}</td>
+                <td className="r mono dm">{r.trades}</td>
+                <td className="r mono dm">{r.wr == null ? '—' : fmt1(r.wr) + '%'}</td>
+                <td className="r mono dm">{pct(r.avg_win)}</td>
+                <td className="r mono dm">{pct(r.avg_loss)}</td>
+                <td className="r mono"><span className={r.pnl_pct >= 0 ? 'g' : 'r'}>{pct(r.pnl_pct, 2)}</span></td>
+              </tr>)}
           </tbody>
         </table>
       </div>
@@ -436,6 +395,9 @@ function JobsView({ jobs, runs, running, onRun, onRunClick, onNotify, notifying,
           <button className="btn-dark" disabled={notifying?.dividend} onClick={() => onNotify('dividend')}>
             {notifying?.dividend ? 'Sending…' : 'Dividend Test'}
           </button>
+          <button className="btn-dark" disabled={notifying?.strong} onClick={() => onNotify('strong')}>
+            {notifying?.strong ? 'Sending…' : 'Strong 10 Test'}
+          </button>
         </div>
       </div>
 
@@ -497,12 +459,13 @@ function HelpDrawer({ onClose, tab }) {
     <div className="hd-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="hd">
         <div className="hd-head"><span className="hd-t">Help & Reference</span><button className="hd-x" onClick={onClose}>×</button></div>
-        {tab === 'us' ? <window.UsHelp /> : tab === 'dividend' ? <window.DividendHelp /> : <div className="hd-body">
+        {tab === 'us' ? <window.UsHelp /> : tab === 'dividend' ? <window.DividendHelp /> : tab === 'strong' ? <window.StrongHelp /> : <div className="hd-body">
           <div className="hd-sec">
             <h3>Schedule</h3>
             <div className="hd-kv"><span>Intraday scan</span><span className="mono">every 15 min · 10:30–16:15</span></div>
             <div className="hd-kv"><span>Fakeout review</span><span className="mono">16:25</span></div>
             <div className="hd-kv"><span>EOD scan</span><span className="mono">16:45</span></div>
+            <div className="hd-kv"><span>Backtest</span><span className="mono">17:40</span></div>
             <p className="hd-note">All times BKK (UTC+7), Mon–Fri. Scheduled runs send Discord notifications; manual “Run now” does not.</p>
           </div>
           <div className="hd-sec">
@@ -520,6 +483,16 @@ function HelpDrawer({ onClose, tab }) {
             <div className="hd-kv"><span>TP2</span><span className="mono">+4 ATR · sell 30%</span></div>
             <div className="hd-kv"><span>Trail</span><span className="mono">exit rest below SMA50</span></div>
             <div className="hd-kv"><span>Max risk</span><span className="mono">0.5% capital / position</span></div>
+          </div>
+          <div className="hd-sec">
+            <h3>Does it make money?</h3>
+            <p className="hd-note">In a test of these rules on past prices, it made about 19% in the year to December 2026, while the TDEX fund (SET50) made 25%. Over the 10 years to then it lost about 38% in total, while the fund gained about 38%. It made money in only 2 of the 10 years.</p>
+          </div>
+          <div className="hd-sec">
+            <h3>How the Backtest tab works</h3>
+            <p className="hd-note">It runs the paper-trading rules one day at a time with one cash account, on every stock that traded enough on the day, also the ones that are weak now. Breakouts that fail the same day count too.</p>
+            <p className="hd-note">The old version of this tab bought at the breakout price, but only on days that closed strong on high volume. Nobody knows that until the close, so its profit was too high.</p>
+            <p className="hd-note">Daily prices cannot show the exact minute of a buy, so it uses a price halfway between the breakout and the close. At the best price of the day the 10-year loss is still about 15%.</p>
           </div>
         </div>}
       </div>

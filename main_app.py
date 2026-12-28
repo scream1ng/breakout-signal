@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.storage.db import init_db
 from app.scheduler.runner import get_scheduler, register_jobs
-from app.api import system, portfolio, signals, trades, scan, macro, financials, us_strongest, dividend
+from app.api import system, portfolio, signals, trades, scan, macro, financials, us_strongest, dividend, strong_calm
 
 logging.basicConfig(
     level=logging.INFO,
@@ -110,6 +110,7 @@ app.include_router(macro.router,     prefix='/api', tags=['Macro'])
 app.include_router(financials.router, prefix='/api', tags=['Financials'])
 app.include_router(us_strongest.router, prefix='/api', tags=['US Strongest 20'])
 app.include_router(dividend.router, prefix='/api', tags=['Dividend 20'])
+app.include_router(strong_calm.router, prefix='/api', tags=['Strong 10'])
 
 # ── Static file mounts ────────────────────────────────────────────────────────
 app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')

@@ -51,6 +51,7 @@ DATABASE_URL: str = _database_url or _default_sqlite_url()
 DISCORD_WEBHOOK: str = os.getenv('DISCORD_WEBHOOK', '').strip()
 DISCORD_WEBHOOK_STRONGEST: str = os.getenv('DISCORD_WEBHOOK_STRONGEST', '').strip()   # US list channel
 DISCORD_WEBHOOK_DIVIDEND: str = os.getenv('DISCORD_WEBHOOK_DIVIDEND', '').strip()   # Thai dividend list channel
+DISCORD_WEBHOOK_STRONG_CALM: str = os.getenv('DISCORD_WEBHOOK_STRONG_CALM', '').strip()   # Thai Strong 10 list channel
 OPS_API_TOKEN: str = os.getenv('OPS_API_TOKEN', '').strip()
 
 # Public URL used in notification links
