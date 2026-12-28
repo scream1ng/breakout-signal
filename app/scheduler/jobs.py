@@ -125,6 +125,12 @@ def run_us_strongest(job_context: dict | None = None) -> dict:
     return run_month(job_context)
 
 
+def run_dividend(job_context: dict | None = None) -> dict:
+    """Thai Dividend 20 — weekday mornings. Sends a message only when there is a swap."""
+    from app.core.dividend import run_day
+    return run_day(job_context)
+
+
 def run_eod_scan(job_context: dict | None = None) -> dict:
     """EOD watchlist scan — Mon-Fri 16:45 BKK (09:45 UTC)."""
     return _run('main.py', env_extra=_job_env(job_context, 'manual_job'))

@@ -55,6 +55,8 @@ function NavIcon({ id }) {
     return (<svg {...p}><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/><circle cx="16" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>);
   if (id === 'portfolio')
     return (<svg {...p}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="3" y1="12.5" x2="21" y2="12.5"/></svg>);
+  if (id === 'dividend')
+    return (<svg {...p}><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5v9M9.5 7.5h3.2a2.2 2.2 0 0 1 0 4.4H9.5M9.5 11.9h3.6a2.3 2.3 0 0 1 0 4.6H9.5M11.5 6v12"/></svg>);
   if (id === 'us')
     return (<svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/><polyline points="13 7 17 3 21 7"/></svg>);
   if (id === 'macro')
@@ -66,12 +68,13 @@ const NAV = [
   { group: 'Thai', items: [
     { id: 'chart', label: 'Chart' },
     { id: 'screener', label: 'Sector' },
-    { id: 'portfolio', label: 'Portfolio' }] },
+    { id: 'portfolio', label: 'Breakout' },
+    { id: 'dividend', label: 'Dividend' }] },
   { group: 'World', items: [
     { id: 'us', label: 'US Top 20' },
     { id: 'macro', label: 'Macro' }] },
 ];
-const MARKET = { us: 'US stocks · paper test', macro: 'World markets', jobs: 'All markets' };   // label beside the logo
+const MARKET = { dividend: 'Thai SET · paper test', us: 'US stocks · paper test', macro: 'World markets', jobs: 'All markets' };   // label beside the logo
 
 function NavRail({ active, onNav, jobs }) {
   const dotCls = (s) => s === 'running' ? 'rn' : (s === 'failed' || s === 'stale') ? 'fl' : s === 'completed' ? 'ok' : 'ny';
@@ -356,7 +359,7 @@ function PortfolioView({ portfolio, onSelect }) {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1 className="page-t">Portfolio</h1><p className="page-sub">{open.length} open · {winners} in profit · ฿{fmt0(summary.available)} cash available</p></div>
+        <div><h1 className="page-t">Breakout</h1><p className="page-sub">{open.length} open · {winners} in profit · ฿{fmt0(summary.available)} cash available</p></div>
         <div className="pf-winrate"><span className="k">Win rate</span><span className={`v mono ${(summary.win_rate ?? 0) >= 50 ? 'g' : 'r'}`}>{fmt0(summary.win_rate)}%</span></div>
       </div>
 
@@ -450,6 +453,9 @@ function JobsView({ jobs, runs, running, onRun, onRunClick, onNotify, notifying,
           <button className="btn-dark" disabled={notifying?.strongest} onClick={() => onNotify('strongest')}>
             {notifying?.strongest ? 'Sending…' : 'US Top 20 Test'}
           </button>
+          <button className="btn-dark" disabled={notifying?.dividend} onClick={() => onNotify('dividend')}>
+            {notifying?.dividend ? 'Sending…' : 'Dividend Test'}
+          </button>
         </div>
       </div>
 
@@ -506,12 +512,12 @@ function JobsView({ jobs, runs, running, onRun, onRunClick, onNotify, notifying,
 }
 
 /* ═══════════════════════ HELP DRAWER (FAQ) ═══════════════════════ */
-function HelpDrawer({ onClose, us }) {
+function HelpDrawer({ onClose, tab }) {
   return (
     <div className="hd-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="hd">
         <div className="hd-head"><span className="hd-t">Help & Reference</span><button className="hd-x" onClick={onClose}>×</button></div>
-        {us ? <window.UsHelp /> : <div className="hd-body">
+        {tab === 'us' ? <window.UsHelp /> : tab === 'dividend' ? <window.DividendHelp /> : <div className="hd-body">
           <div className="hd-sec">
             <h3>Schedule</h3>
             <div className="hd-kv"><span>Intraday scan</span><span className="mono">every 15 min · 10:30–16:15</span></div>

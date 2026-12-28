@@ -246,6 +246,7 @@ def register_jobs() -> None:
         run_intraday_scan_notify,
         run_review_scan_notify,
         run_us_strongest,
+        run_dividend,
     )
 
     scheduler = get_scheduler()
@@ -287,6 +288,16 @@ def register_jobs() -> None:
         args=['us_strongest', run_us_strongest],
         day='1-7', day_of_week='mon', hour=1, minute='0,30',
         id='us_strongest', replace_existing=True,
+    )
+
+    # ── Thai Dividend 20: Mon-Fri 01:05 UTC = 08:05 BKK ──────────────────────
+    # Not at 08:00, so it does not wait for the US list's download.
+    # The 08:35 slot only does something if 08:05 failed or was missed.
+    scheduler.add_job(
+        _tracked, 'cron',
+        args=['dividend', run_dividend],
+        day_of_week='mon-fri', hour=1, minute='5,35',
+        id='dividend', replace_existing=True,
     )
 
     logger.info('Registered %d jobs', len(scheduler.get_jobs()))

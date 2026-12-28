@@ -1,8 +1,8 @@
 /* bs-app.jsx — Terminal shell with real API integration. */
-const { Topbar, NavRail, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, HelpDrawer, RunModal } = window;
+const { Topbar, NavRail, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, DividendView, HelpDrawer, RunModal } = window;
 const { bkkDateIso, isMarketOpenOrLater, tickerText } = window.BS;
 
-const TABS = ['chart', 'screener', 'macro', 'portfolio', 'us', 'backtest', 'jobs'];
+const TABS = ['chart', 'screener', 'macro', 'portfolio', 'dividend', 'us', 'backtest', 'jobs'];
 
 const JOB_DEFS = [
   { name: 'intraday_scan', label: 'Intraday Scan',  next_key: 'intraday_scan' },
@@ -53,6 +53,7 @@ function App() {
   const [watchlist, setWatchlist] = React.useState(null);
   const [portfolio, setPortfolio] = React.useState(null);
   const [usTop, setUsTop] = React.useState(null);
+  const [dividend, setDividend] = React.useState(null);
   const [running, setRunning] = React.useState({});
   const [notifying, setNotifying] = React.useState({});
   const [log, setLog] = React.useState([]);
@@ -192,6 +193,15 @@ function App() {
     } catch (e) { pushLog(`ERROR loadUsTop: ${e.message}`); setUsTop(false); return false; }
   };
 
+  const loadDividend = async () => {
+    try {
+      const r = await fetch('/api/dividend');
+      if (!r.ok) throw new Error(r.statusText);
+      setDividend(await r.json());
+      return true;
+    } catch (e) { pushLog(`ERROR loadDividend: ${e.message}`); setDividend(false); return false; }
+  };
+
   const loadCore = () => Promise.all([loadSystem(), loadSignals(), loadScanLatest()])
     .then(results => results.every(Boolean));
 
@@ -238,6 +248,7 @@ function App() {
     if (tab === 'backtest'  && backtest  === null) loadBacktest();
     if (tab === 'portfolio' && portfolio === null) loadPortfolio();
     if (tab === 'us'        && usTop     === null) loadUsTop();
+    if (tab === 'dividend'  && dividend  === null) loadDividend();
   }, [tab]);
 
   /* ── Actions ─────────────────────────────────────────────── */
@@ -281,6 +292,7 @@ function App() {
       if (tab === 'backtest')  tasks.push(loadBacktest());
       if (tab === 'portfolio') tasks.push(loadPortfolio());
       if (tab === 'us')        tasks.push(loadUsTop());
+      if (tab === 'dividend')  tasks.push(loadDividend());
       const ok = (await Promise.all(tasks)).every(Boolean);
       showToast(ok ? 'Data refreshed' : 'Some data failed to load', ok);
       pushLog(ok ? 'Refresh complete' : 'Refresh partial — check log');
@@ -306,7 +318,7 @@ function App() {
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             <div style={{ width: '100%', maxWidth: 1400, margin: '0 auto', padding: '18px 22px 0' }}>
               <div className="seg">
-                {[['portfolio', 'Portfolio'], ['backtest', 'Backtest']].map(([id, label]) =>
+                {[['portfolio', 'Paper trades'], ['backtest', 'Backtest']].map(([id, label]) =>
                   <button key={id} className={`seg-b ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
               </div>
             </div>
@@ -314,13 +326,14 @@ function App() {
               ? <PortfolioView portfolio={portfolio} onSelect={openChart} />
               : <BacktestView backtest={backtest} onSelect={openChart} />}
           </div>}
+        {tab === 'dividend'  && <DividendView data={dividend} />}
         {tab === 'us'        && <UsStrongestView data={usTop} />}
         {tab === 'jobs'      &&
           <JobsView jobs={jobs} runs={recentRuns} running={running} onRun={runJob}
             onRunClick={setRunModal} onNotify={testNotify} notifying={notifying} log={log} />}
       </div>
 
-      {help && <HelpDrawer us={tab === 'us'} onClose={() => setHelp(false)} />}
+      {help && <HelpDrawer tab={tab} onClose={() => setHelp(false)} />}
       {toast && <div className={`toast ${toast.ok ? 'ok' : 'err'}`}>{toast.msg}</div>}
       <RunModal run={runModal} onClose={() => setRunModal(null)} />
     </div>
