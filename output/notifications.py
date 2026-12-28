@@ -263,59 +263,44 @@ def _icon_str(v) -> str:
 
 
 # ── Discord embed builders ─────────────────────────────────────────────────────
-def _build_intraday_embed(signals: list, time_str: str, cfg: dict) -> dict:
-    """Yellow embed with TICKER | PRICE | CHG | TYPE | CRITERIA table."""
-    rvol_min = cfg.get('rvol_min', 1.5)
-    rsm_min  = cfg.get('rs_momentum_min', cfg.get('rsm_min', 70))
+def _intraday_block(s: dict, cfg: dict) -> str:
+    """One stock, 2–3 short lines that fit a phone. Three green dots == Prime."""
+    ticker  = s.get('ticker', '').replace('.BK', '')
+    line    = 'TL ' if str(s.get('kind') or '').lower() == 'tl' else ''
+    rvol    = float(s.get('proj_rvol', s.get('cur_rvol', s.get('rvol', 0))) or 0)
+    rsm     = float(s.get('rsm', 0) or 0)
+    stretch = float(s.get('stretch', 0) or 0)
+    smooth  = '—' if s.get('smooth') is None else f"{s['smooth']:.2f}"
+    # Dots use the unrounded values, same as criteria_label(), so they always agree with the label.
+    rows = [
+        f"**{ticker}** `{_fmt(s.get('close'))}` > {line}{_fmt(s.get('level'))} · Smooth {smooth}",
+        f"{_icon_rsm(rsm, cfg.get('rs_momentum_min', 70))} RSM {int(rsm)}  "
+        f"{_icon_rvol(rvol, cfg.get('rvol_min', 1.5))} RVol {rvol:.1f}x  {_icon_str(stretch)} STR {stretch:.1f}",
+    ]
+    if s.get('action') == 'BUY':
+        rows.append(f"{s.get('shares', 0):,} sh · stop `{_fmt(s.get('sl'))}` · TP1 `{_fmt(s.get('tp1'))}`")
+    return '\n'.join(rows)
 
+
+def _build_intraday_embed(signals: list, time_str: str, cfg: dict) -> dict:
+    """Yellow embed — BUY blocks first, then watch-only blocks grouped by reason."""
     sort_order = {'Prime': 0, 'STR': 1, 'RVOL': 2, 'RSM': 3, 'SMA50': 4}
     sorted_sigs = sorted(signals, key=lambda s: (sort_order.get(_criteria_label_intraday(s), 9), s.get('ticker', '')))
-
-    lines = []
-    for s in sorted_sigs:
-        ticker   = s.get('ticker', '').replace('.BK', '')
-        close_v  = float(s.get('close', 0) or 0)
-        level_v  = float(s.get('level', close_v) or close_v)
-        price    = _fmt(close_v, 2)
-        level_s  = _fmt(level_v, 2)
-        kind     = _kind_label(s.get('kind'), s.get('tl_angle'))
-        crit     = _criteria_label_intraday(s)
-        rvol     = float(s.get('proj_rvol', s.get('cur_rvol', s.get('rvol', 0))) or 0)
-        rsm      = float(s.get('rsm', 0) or 0)
-        stretch  = float(s.get('stretch', 0) or 0)
-
-        iv = _icon_rvol(rvol, rvol_min)
-        ir = _icon_rsm(round(rsm), rsm_min)
-        is_ = _icon_str(stretch)
-
-        act = '🟢' if s.get('action') == 'BUY' else '⚪'
-        lines.append(
-            f'{act} `{ticker:<8}` `{level_s:>7}` `{price:>7}` `{kind:<10}` `{crit:<8}` '
-            f'{iv}`{rvol:.1f}x` {ir}`{round(rsm)}` {is_}`{stretch:.1f}x`'
-        )
-
-    chart_url = get_chart_url()
-    header_line = '   `TICKER  ` `  LEVEL` `  PRICE` `TYPE      ` `CRIT    ` `RVOL ` `RSM` `STR `'
-    desc = header_line + '\n' + '\u2500' * 60 + '\n' + '\n'.join(lines)
-
-    buys = [s for s in sorted_sigs if s.get('action') == 'BUY']
+    buys  = [s for s in sorted_sigs if s.get('action') == 'BUY']
     watch = [s for s in sorted_sigs if s.get('action') != 'BUY']
-    if buys:
-        desc += '\n\n**🟢 BUY now (paper bought at this price)**\n' + '\n'.join(
-            f"`{s.get('ticker', '').replace('.BK', ''):<8}` {s.get('shares', 0):,} sh @ `{_fmt(s.get('close'))}`"
-            f" · stop `{_fmt(s.get('sl'))}` · TP1 `{_fmt(s.get('tp1'))}` · exit < SMA50"
-            for s in buys)
-    if watch:
-        desc += '\n\n**⚪ Watch only — not bought**\n' + '\n'.join(
-            f"`{s.get('ticker', '').replace('.BK', ''):<8}` {s.get('reason', '—')}" for s in watch)
-    desc += f'\n\n\U0001f517 [View dashboard]({chart_url})'
+
+    groups = {'✅ BUY · paper bought': buys} if buys else {}
+    for s in watch:
+        groups.setdefault(f"⚪ Watch · {s.get('reason', '—')}", []).append(s)
+    desc = '\n\n'.join(f'**{head}**\n' + '\n\n'.join(_intraday_block(s, cfg) for s in sigs)
+                       for head, sigs in groups.items())
+    desc += f'\n\n\U0001f517 [View dashboard]({get_chart_url()})'
 
     return {
         'color':  DISCORD_COLOR_INTRADAY,
         'author': {'name': f'▲ Live breakouts · {len(buys)} BUY · {len(watch)} watch · {time_str} BKK'},
-        'title':  'Intraday scan — BUY = paper trade opened',
         'description': desc,
-        'footer': {'text': f'Intraday sniper · next scan in 15 min'},
+        'footer': {'text': 'Next scan in 15 min · rest of position exits below SMA50'},
     }
 
 

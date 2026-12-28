@@ -37,7 +37,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
 from app.core.data               import load_ticker, load_benchmark, cache_stats, clear_cache
-from app.core.rsm                import calc_rsm_series
+from app.core.rsm                import calc_rsm_series, calc_smoothness
 from app.core.scanner            import fetch_tv_stocks
 from app.core.entry              import detect_pivots
 from app.core.exit               import simulate
@@ -490,6 +490,8 @@ def process_ticker(stock: dict, bench: pd.Series):
         last_avg_vol=last_avg_vol,
         last_sma50=last_sma50,
     )
+    if pending_info:
+        pending_info['smooth'] = calc_smoothness(df_full['Close'].values)   # label only
 
     # Today's signal: Full first, then any regime signal
     today_info = None
@@ -759,6 +761,7 @@ def main():
                 rvol       = p.get('rvol', 0),
                 avg_volume = p.get('avg_volume', 0),
                 stretch    = _stretch,
+                smooth     = p.get('smooth'),
                 tl_angle   = lv.get('tl_angle'),
                 source     = lv.get('source'),
                 date_added = DATE_STR.replace('_', '-'),
