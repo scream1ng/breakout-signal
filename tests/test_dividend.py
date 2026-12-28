@@ -115,6 +115,38 @@ def test_buying_on_the_xd_date_gives_no_dividend():
     assert s['paid'] == []
 
 
+def test_zero_prices_are_ignored(monkeypatch):
+    s = swap(monkeypatch)
+    days, zero = ['2027-01-04', '2027-01-11'], {'2027-01-11': 0.0}
+    out = dv.settle(s, prices(days, S00=frame(days, opens=zero), NEW=frame(days, opens=zero)), date(2027, 1, 11))
+    assert out['events'][-1]['sell'][0]['profit'] > -1000 and out['pos']['NEW']['cost'] == pytest.approx(10.04)
+    s = started(**{'1DIV': frame(['2027-01-04'], opens={'2027-01-04': 0.0})})
+    assert s['curve'][0]['1DIV'] == 1
+
+
+def test_same_xd_date_counts_once_even_if_amounts_differ(monkeypatch):
+    days = ['2027-01-04', '2027-01-11']
+    s00 = frame(days, divs={'2027-01-11': 0.05})
+    out = dv.settle(swap(monkeypatch, amount=0.0525), prices(days, S00=s00), date(2027, 1, 11))
+    assert len(out['paid']) == 1
+
+
+def test_late_fund_dividend_is_counted_once():
+    days = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07']
+    s = dv.settle(started(), prices(days[:2]), date(2027, 1, 5))
+    late = {'1DIV': frame(days, divs={'2027-01-05': 1.0, '2027-01-07': 1.0})}
+    s = dv.settle(s, prices(days, **late), date(2027, 1, 7))
+    assert s['curve'][-1]['1DIV'] == pytest.approx(1.09)
+
+
+def test_held_stock_missing_from_the_download_stops_the_list(monkeypatch):
+    names = [f'X{i:03d}' for i in range(120)]
+    monkeypatch.setattr(dv, '_tv', lambda c, **q: [{'name': t, 'description': t, 'close': 10, 'average_volume_60d_calc': 1e7} for t in names])
+    monkeypatch.setattr(dv, 'prices', lambda ts, start: {t: frame(['2026-12-30']) for t in ts if t != 'X005'})
+    with pytest.raises(RuntimeError, match='X005'):
+        REAL_LIST(date(2027, 1, 4), {'X005'})
+
+
 def test_split_keeps_the_value():
     days = ['2027-01-04', '2027-01-05']
     s = dv.settle(started(), prices(days, S02=frame(days, price=5.0, splits={'2027-01-05': 2.0})), date(2027, 1, 5))
@@ -149,7 +181,7 @@ def job(monkeypatch):
     box = {'state': None, 'sent': []}
     monkeypatch.setattr(dv, 'load', lambda: json.loads(json.dumps(box['state'])))
     monkeypatch.setattr(dv, 'save', lambda s: box.update(state=json.loads(json.dumps(s))))
-    monkeypatch.setattr(dv, 'make_list', lambda today: ({'month': today.isoformat()[:7], 'at': '2026-12-30', 'tickers': LIST}, {}))
+    monkeypatch.setattr(dv, 'make_list', lambda today, held=(): ({'month': today.isoformat()[:7], 'at': '2026-12-30', 'tickers': LIST}, {}))
     monkeypatch.setattr(dv, 'prices', lambda ts, start: prices([d for d in ('2026-12-30', '2027-01-04', '2027-01-05', '2027-01-11') if d < box['today']]))
     monkeypatch.setattr(dv, 'fetch_xd', lambda ts: {})
     monkeypatch.setattr(dv, 'fetch_yahoo_xd', lambda t: None)

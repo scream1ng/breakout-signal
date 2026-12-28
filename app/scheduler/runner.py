@@ -291,7 +291,7 @@ def register_jobs() -> None:
     )
 
     # ── Thai Dividend 20: Mon-Fri 01:05 UTC = 08:05 BKK ──────────────────────
-    # Not at 08:00: Yahoo downloads of two jobs must not overlap in one process.
+    # Not at 08:00, so it does not wait for the US list's download.
     # The 08:35 slot only does something if 08:05 failed or was missed.
     scheduler.add_job(
         _tracked, 'cron',

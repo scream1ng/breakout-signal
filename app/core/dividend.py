@@ -122,6 +122,7 @@ def pick(px: dict[str, pd.DataFrame], at: pd.Timestamp) -> list[str]:
     rows = []
     for t, f in px.items():
         f = f[f.index <= at]
+        f = f[f.Close > 0]
         if t in BENCH or len(f) < 252 or f.index[-1] < cal[-5]:
             continue
         close = f.Close.reindex(cal).ffill()
@@ -136,7 +137,7 @@ def pick(px: dict[str, pd.DataFrame], at: pd.Timestamp) -> list[str]:
     return [r[0] for r in sorted(rows, key=lambda r: r[3])[:HOLD]]
 
 
-def make_list(today: date) -> tuple[dict, dict[str, str]]:
+def make_list(today: date, held=()) -> tuple[dict, dict[str, str]]:
     """(list from the last trading day of the previous month, company names)."""
     stocks = {r['name']: r for r in _tv(['name', 'description', 'close', 'average_volume_60d_calc'],
                                         filter=[{'left': 'type', 'operation': 'equal', 'right': 'stock'}])
@@ -147,6 +148,9 @@ def make_list(today: date) -> tuple[dict, dict[str, str]]:
     px = prices([*want, *BENCH], today - timedelta(days=460))
     if 'TDEX' not in px or len(px) < 0.9 * len(want):
         raise RuntimeError(f'Yahoo returned prices for only {len(px)} of {len(want)} stocks')
+    lost = [t for t in held if t in want and t not in px]
+    if lost:
+        raise RuntimeError(f"No prices for {', '.join(lost)}; not guessing a sell")
     days = px['TDEX'].index
     at = days[days < pd.Timestamp(today.replace(day=1))][-1]
     top = pick(px, at)
@@ -158,8 +162,9 @@ def make_list(today: date) -> tuple[dict, dict[str, str]]:
 
 # ── Paper account ─────────────────────────────────────────────────────────────
 def _paid(state: dict, t: str, d: pd.Timestamp, amount: float) -> bool:
-    return any(p[0] == t and abs((pd.Timestamp(p[1]) - d).days) <= 10 and abs(p[2] / amount - 1) < 0.02
-               for p in state['paid'])
+    """Same date, or the same amount again within 10 days."""
+    return any(p[0] == t and (pd.Timestamp(p[1]) == d or (abs((pd.Timestamp(p[1]) - d).days) <= 10
+                                                          and abs(p[2] / amount - 1) < 0.02)) for p in state['paid'])
 
 
 def settle(state: dict, px: dict[str, pd.DataFrame], until: date) -> dict:
@@ -176,7 +181,7 @@ def settle(state: dict, px: dict[str, pd.DataFrame], until: date) -> dict:
     def cell(t, d, col, default):
         f = px.get(t)
         v = f[col].get(d) if f is not None and col in f else None
-        return default if v is None or v != v else float(v)
+        return float(v) if v is not None and v > 0 else default   # Yahoo has some empty and zero prices
 
     # Yahoo restates old prices for later splits, so move shares to today's basis first.
     def split(t):
@@ -227,10 +232,14 @@ def settle(state: dict, px: dict[str, pd.DataFrame], until: date) -> dict:
         point = {'d': d.date().isoformat(),
                  'us': (s['cash'] + sum(p['sh'] * p['px'] for p in s['pos'].values())) / START_CASH}
         for b in BENCH:
-            close, prev = px[b].Close, s['curve'][-1] if s['curve'] else None
-            was = float(close[:prev['d']].iloc[-1]) if prev else float(px[b].Open[:d].iloc[-1])
-            div = float(paid[b].get(d, 0.0)) if prev else 0.0
-            point[b] = (prev[b] if prev else 1.0) * (float(close[:d].iloc[-1]) + div * (1 - TAX)) / was
+            close, prev, div = px[b].Close[px[b].Close > 0], s['curve'][-1] if s['curve'] else None, 0.0
+            now = float(close[:d].iloc[-1])
+            was = float(close[:prev['d']].iloc[-1]) if prev else cell(b, d, 'Open', now)
+            for x, v in paid[b].items():   # same look-back as the stocks
+                if d - 20 * DAY < x <= d and x > pd.Timestamp(s['curve'][0]['d'] if prev else d) and not _paid(s, b, x, float(v)):
+                    div += float(v)
+                    s['paid'].append([b, x.date().isoformat(), float(v), 0])
+            point[b] = (prev[b] if prev else 1.0) * (now + div * (1 - TAX)) / was
         s['curve'].append(point)
         s['last'] = point['d']
     s['xd'] = {t: v for t, v in s['xd'].items() if t in s['pos']}
@@ -416,7 +425,7 @@ def run_day(job_context: dict | None = None, now: datetime | None = None) -> dic
     if state['checked'] != today.isoformat():
         fresh = not state['list'] or state['list']['month'] != today.isoformat()[:7]
         if fresh:
-            state['list'], names = make_list(today)
+            state['list'], names = make_list(today, state['pos'])
             state['names'] = {t: names.get(t, state['names'].get(t, t)) for t in {*state['pos'], *state['list']['tickers']}}
         waiting = [o['t'] for o in state['events'][-1]['buy']] if state['events'] else []
         want = {*state['pos'], *waiting, *state['list']['tickers'], *BENCH}
@@ -425,7 +434,7 @@ def run_day(job_context: dict | None = None, now: datetime | None = None) -> dic
         until = _closed_day(now)
         state = settle(state, px, min(until, today - timedelta(days=1)))
         hist = {t: dividends(f) for t, f in px.items()}
-        close = {t: float(f.Close[f.index <= pd.Timestamp(until)].iloc[-1]) for t, f in px.items()}
+        close = {t: float(f.Close[(f.index <= pd.Timestamp(until)) & (f.Close > 0)].iloc[-1]) for t, f in px.items()}
         tv = fetch_xd({*state['pos'], *state['list']['tickers']})
         idle = not state['events'] or state['events'][-1]['filled']   # never stack orders on unfilled ones
         sells, state['unsure'] = review(state, tv, hist, today) if idle else ([], state['unsure'])
@@ -461,7 +470,7 @@ def send_test(now: datetime | None = None) -> None:
     state = new_state()
     state['list'], _ = make_list(today)
     px = prices([*state['list']['tickers'], *BENCH], today - timedelta(days=14))
-    state = plan(state, [], {t: float(f.Close.iloc[-1]) for t, f in px.items()}, today)
+    state = plan(state, [], {t: float(f.Close[f.Close > 0].iloc[-1]) for t, f in px.items()}, today)
     embed = build_embed(state)
     embed['author']['name'] = 'TEST · ' + embed['author']['name']
     embed['footer']['text'] = 'Test only, nothing was saved or bought'
