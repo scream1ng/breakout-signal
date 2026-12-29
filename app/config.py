@@ -52,6 +52,7 @@ DISCORD_WEBHOOK: str = os.getenv('DISCORD_WEBHOOK', '').strip()
 DISCORD_WEBHOOK_STRONGEST: str = os.getenv('DISCORD_WEBHOOK_STRONGEST', '').strip()   # US list channel
 DISCORD_WEBHOOK_DIVIDEND: str = os.getenv('DISCORD_WEBHOOK_DIVIDEND', '').strip()   # Thai dividend list channel
 DISCORD_WEBHOOK_STRONG_CALM: str = os.getenv('DISCORD_WEBHOOK_STRONG_CALM', '').strip()   # Thai Strong 10 list channel
+MARKET_WEBHOOKS: dict[str, str] = {m: os.getenv(f'DISCORD_WEBHOOK_{m.upper()}', '').strip() for m in ('th', 'news')}   # Thai orders, and news for the other markets
 OPS_API_TOKEN: str = os.getenv('OPS_API_TOKEN', '').strip()
 
 # Public URL used in notification links

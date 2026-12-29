@@ -153,6 +153,41 @@ Reset: `python -m app.core.paper_trader --reset` (archives to `paper_trades_arch
 
 ---
 
+## THREE MARKETS (`app/core/markets.py`)
+
+**Thailand is the only trade signal.** Australia and the US are paper lists for information. Two Discord channels: `th` (Thai orders) and `news` (everything else).
+Three separate paper accounts, decided after the close, filled at the next open.
+State is one JSON row per market (`DailyState` keys `market_th`, `market_au`, `market_us`).
+
+| Market | Checked | Buy | Sell | No buys while |
+|---|---|---|---|---|
+| **TH** ฿1,000,000 | every trading day | close at a new 2-year high, 10 places | close 15% below the highest close | SET50 fund < SMA200 |
+| **AU** A$100,000, information only | 10th trading day of the month | top 15 by close ÷ SMA200, smaller in volatile stocks | outside the top quarter, or 30% below the highest close (daily) | (always buys) |
+| **US** US$100,000, information only | 10th trading day of the month | same as AU, from the 500 most traded | outside the top quarter | S&P 500 fund < SMA200 |
+
+- Real limits: 100-share lots (TH), A$500 minimum order (AU), minimum broker fees, never more than the cash or 1% of a stock's daily trading.
+- The Australian and US lists are renewed every week, but bought and sold from only once a month.
+- Late prices: no orders are made and the later time slots try again. The page shows a warning.
+- Stock list: Yahoo, then TradingView, then the last saved list.
+- Test a channel: `POST /api/notify/test/th` (or `news`).
+
+### News calls and the record (`app/core/news.py`)
+Every morning at 08:05 Bangkok: one call (Buy, Hold, Sell, Wait) each for the USA, Australia, gold and Bitcoin.
+Discord gets a summary on Saturday, and a message on the day a call changes.
+
+| Market | Rule |
+|---|---|
+| USA, Australia | always Hold the index fund: selling in falls made less in tests |
+| Gold | own it while the price is higher than 12 months ago, checked once a month |
+| Bitcoin | buy 3% above the 200-day average, sell 3% below |
+
+- `DailyState` key `signal_log` keeps every call of every market (Thai orders too) with the price move after 1 week, 1 month and 3 months.
+- AI access over `/mcp`: `get_market_news`, `get_signal_log`, `get_ai_log`. Read-only.
+- **Before changing any rule, read `AI_LOG.md`. After testing an idea, add an entry there, also when it failed.**
+- The Backtest page reads `frontend/static/markets-results.json`, a fixed 10-year backtest.
+
+---
+
 ## Notification Routing
 
 Discord only. No LINE.
@@ -225,7 +260,8 @@ Open `http://localhost:8080` after starting app.
 
 | Tab | URL | Content |
 |---|---|---|
-| **Dashboard** | `/` | Scheduler status, job cards (last run / next run / duration / error), run history table |
+| **Markets** | `/` | Four pages: Signal, Portfolio, Backtest, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer, clicking a stock opens its price chart. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
+| **Dashboard** | `/?tab=chart` | Scheduler status, job cards (last run / next run / duration / error), run history table |
 | **Portfolio** | `/portfolio` | Equity summary, open positions, closed trade history |
 | **Signals** | `/signals` | Today's triggered breaks, current watchlist |
 | **Charts** | `/chart` | Auto-generated interactive chart |
@@ -234,6 +270,10 @@ Dashboard auto-refreshes every 60 seconds. All data from REST API:
 
 | Endpoint | Returns |
 |---|---|
+| `GET /api/markets` | The three paper accounts |
+| `GET /api/market-chart/{market}/{code}` | 3 years of daily prices, only for a stock on the page |
+| `GET /api/news` | Today's calls for USA, Australia, gold, Bitcoin |
+| `GET /api/signal-log` | The record of every call and its result |
 | `GET /api/system` | Scheduler running, next run times, job run history |
 | `GET /api/portfolio` | Positions, equity, win rate, recent closed trades |
 | `GET /api/signals` | Watchlist + today's triggered breaks |
@@ -254,6 +294,8 @@ APP_BASE_URL=https://your-app.up.railway.app
 
 # Discord alerts
 DISCORD_WEBHOOK=https://discord.com/api/webhooks/...
+DISCORD_WEBHOOK_TH=https://discord.com/api/webhooks/...
+DISCORD_WEBHOOK_NEWS=https://discord.com/api/webhooks/...
 
 # SETTRADE OpenAPI (live price data)
 SETTRADE_APP_ID=...
@@ -286,6 +328,10 @@ py -m tests.test_settrade
 | 16:45 | 09:45 | `eod_scan` |
 | 17:40 | 10:40 | `live_backtest` (Backtest tab: the paper rules, day by day) |
 | 08:20, 08:50 | 01:20, 01:50 | `strong_calm` (makes a list once a month, after the 10th trading day) |
+| 18:10, 19:40, 21:10 Bangkok | | `market_th` |
+| 17:40, 19:10, 20:40 Sydney | | `market_au` |
+| 18:20, 19:50, 21:20 New York | | `market_us` |
+| 08:05, 09:35 every day | 01:05, 02:35 | `news` |
 
 Every job writes `JobRun` row to DB — visible in real-time on Dashboard tab.
 
@@ -296,6 +342,8 @@ Every job writes `JobRun` row to DB — visible in real-time on Dashboard tab.
 ```ini
 # Discord alerts
 DISCORD_WEBHOOK="https://discord.com/api/webhooks/..."
+DISCORD_WEBHOOK_TH="https://discord.com/api/webhooks/..."
+DISCORD_WEBHOOK_NEWS="https://discord.com/api/webhooks/..."
 
 # Web app public URL (used in notification links)
 APP_BASE_URL="https://your-service.up.railway.app"

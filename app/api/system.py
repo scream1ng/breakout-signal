@@ -95,7 +95,7 @@ _JOB_MAP: dict | None = None
 def _get_job_map() -> dict:
     global _JOB_MAP
     if _JOB_MAP is None:
-        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest, run_dividend, run_strong_calm, run_live_backtest
+        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest, run_dividend, run_strong_calm, run_live_backtest, run_market_th, run_market_au, run_market_us, run_news
         _JOB_MAP = {
             'eod_scan':      run_eod_scan,
             'intraday_scan': run_intraday_scan,
@@ -104,6 +104,10 @@ def _get_job_map() -> dict:
             'dividend':      run_dividend,
             'strong_calm':   run_strong_calm,
             'live_backtest': run_live_backtest,
+            'market_th':     run_market_th,
+            'market_au':     run_market_au,
+            'market_us':     run_market_us,
+            'news':          run_news,
         }
     return _JOB_MAP
 
@@ -179,8 +183,16 @@ def trigger_notification_test(channel: str, _: None = Depends(_require_ops_acces
             raise HTTPException(status_code=502, detail=f'Strong 10 test failed: {type(e).__name__}')
         return {'status': 'sent', 'channel': channel_name}
 
+    if channel_name in ('th', 'news'):
+        from app.core.markets import send_test
+        try:
+            send_test(channel_name)
+        except RuntimeError as e:
+            raise HTTPException(status_code=502, detail=str(e))
+        return {'status': 'sent', 'channel': channel_name}
+
     if channel_name != 'discord':
-        raise HTTPException(status_code=404, detail="Unknown channel. Valid: ['discord', 'strongest', 'dividend', 'strong']")
+        raise HTTPException(status_code=404, detail="Unknown channel. Valid: ['discord', 'strongest', 'dividend', 'strong', 'th', 'news']")
     if not DISCORD_WEBHOOK:
         raise HTTPException(status_code=400, detail='DISCORD_WEBHOOK is not configured')
 

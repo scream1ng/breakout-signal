@@ -34,8 +34,9 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotent
 
 mcp = MCPServer(
     name='breakout-signal',
-    instructions='Read-only access to the Thai SET breakout scanner. '
-                 'Signals are EOD close-qualified; intraday fires are separate.',
+    instructions='Read-only access to the Thai SET breakout scanner, the market news calls and the record of every call. '
+                 'Signals are EOD close-qualified; intraday fires are separate. '
+                 'To judge or improve a rule: get_ai_log first (what was already tested), then get_signal_log.',
 )
 
 
@@ -232,6 +233,32 @@ def get_financials(ticker: str) -> dict:
     and year, in million THB. From Yahoo Finance, which has gaps for Thai
     stocks: a missing line means unknown, not zero."""
     return _get('financials/' + urllib.parse.quote(ticker.strip().upper(), safe=''))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_market_news() -> dict:
+    """Today's call (Buy, Hold, Sell, Wait) for the USA, Australia, gold and Bitcoin, with the reason,
+    the 10-year-plus backtest, and what following the calls has made since the first live day."""
+    return _get('news')
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_signal_log(market: str = '', limit: int = 25) -> dict:
+    """The record of every live call, newest first, for testing the rules.
+
+    market: th, au, us (stock orders), gold, btc. Empty = all.
+    after:  % move 1 week, 1 month and 3 months later, from the first close after the call, dividends included.
+    fund:   the same for that market's index fund. score: summary per market. rules: rule version.
+    Few finished calls prove nothing; check 'finished' before drawing conclusions.
+    """
+    d = _get('signal-log?' + urllib.parse.urlencode({'market': market.strip().lower(), 'limit': _cap(limit)}))
+    return {**d, 'checks': {a: rows[-_cap(limit):] for a, rows in d['checks'].items()}}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_ai_log() -> dict:
+    """What was already tested, what was rejected and why, and ideas still open. Read it before proposing a rule change."""
+    return _get('ai-log')
 
 
 # ── HTTP transport ────────────────────────────────────────────────────────────

@@ -33,7 +33,7 @@ function LogoMark({ size = 22 }) {
 function Topbar({ schedulerRunning, date, onRefresh, refreshing, onHelp }) {
   return (
     <div className="tb">
-      <div className="tb-logo"><LogoMark /> Breakout Signal</div>
+      <a className="tb-logo" href="/" style={{ textDecoration: 'none' }} title="Back to the three markets"><LogoMark /> Breakout Signal</a>
       <div className="tb-r">
         <span className={`tb-dot ${schedulerRunning ? '' : 'off'}`}></span>
         <span>{schedulerRunning ? 'Scheduler running' : 'Scheduler stopped'}</span>
