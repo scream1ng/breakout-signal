@@ -264,7 +264,7 @@ Open `http://localhost:8080` after starting app.
 | **Macro** | `/#macro` | World map and lists: how strong each market is against the world fund |
 | **Status** | `/#status` | Did every job run. Not in the menu, linked at the end of the FAQ |
 
-The old breakout pages, US Top 20, Dividend 20 and Strong 10 were taken off the site on 2026-12-29. Their jobs and APIs still run. All data from REST API:
+The old breakout pages, US Top 20, Dividend 20 and Strong 10 were taken off the site on 2026-12-29. The breakout scans still run. The other three no longer run on a schedule and send nothing; their code and saved data are kept. All data from REST API:
 
 | Endpoint | Returns |
 |---|---|
@@ -326,7 +326,6 @@ py -m tests.test_settrade
 | 16:25 | 09:25 | `review_scan` (fakeout check) |
 | 16:45 | 09:45 | `eod_scan` |
 | 17:40 | 10:40 | `live_backtest` (Backtest tab: the paper rules, day by day) |
-| 08:20, 08:50 | 01:20, 01:50 | `strong_calm` (makes a list once a month, after the 10th trading day) |
 | 18:10, 19:40, 21:10 Bangkok | | `market_th` |
 | 17:40, 19:10, 20:40 Sydney | | `market_au` |
 | 18:20, 19:50, 21:20 New York | | `market_us` |

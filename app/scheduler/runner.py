@@ -245,9 +245,6 @@ def register_jobs() -> None:
         run_eod_scan,
         run_intraday_scan,
         run_review_scan,
-        run_us_strongest,
-        run_dividend,
-        run_strong_calm,
         run_market_th,
         run_market_au,
         run_market_us,
@@ -288,35 +285,6 @@ def register_jobs() -> None:
             day_of_week='mon-fri', hour=(h - 7) % 24, minute=m,
             id='review_scan' if i == 0 else f'review_scan_{i}', replace_existing=True,
         )
-
-    # ── US Strongest 20: first Monday 01:00 UTC = 08:00 BKK ─────────────────
-    # The 08:30 slot only does something if 08:00 failed or was missed.
-    scheduler.add_job(
-        _tracked, 'cron',
-        args=['us_strongest', run_us_strongest],
-        day='1-7', day_of_week='mon', hour=1, minute='0,30',
-        id='us_strongest', replace_existing=True,
-    )
-
-    # ── Thai Dividend 20: Mon-Fri 01:05 UTC = 08:05 BKK ──────────────────────
-    # Not at 08:00, so it does not wait for the US list's download.
-    # The 08:35 slot only does something if 08:05 failed or was missed.
-    scheduler.add_job(
-        _tracked, 'cron',
-        args=['dividend', run_dividend],
-        day_of_week='mon-fri', hour=1, minute='5,35',
-        id='dividend', replace_existing=True,
-    )
-
-    # ── Thai Strong 10: Mon-Fri 01:20 UTC = 08:20 BKK ────────────────────────
-    # Does nothing except on the morning after the month's 10th trading day.
-    # The 08:50 slot only does something if 08:20 failed or was missed.
-    scheduler.add_job(
-        _tracked, 'cron',
-        args=['strong_calm', run_strong_calm],
-        day_of_week='mon-fri', hour=1, minute='20,50',
-        id='strong_calm', replace_existing=True,
-    )
 
     # ── Three market accounts, after each market's own close in its own time zone, and the morning news ──
     # The later slots only do something if prices were late or a run was missed.
