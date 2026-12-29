@@ -179,18 +179,3 @@ def run_intraday_scan(job_context: dict | None = None) -> dict:
 def run_review_scan(job_context: dict | None = None) -> dict:
     """16:25 BKK fakeout review — checks for failed breaks."""
     return _run('intraday.py', '--review', env_extra=_job_env(job_context, 'manual_job'))
-
-
-def run_eod_scan_notify(job_context: dict | None = None) -> dict:
-    """Scheduled EOD scan with notifications enabled."""
-    return _run('main.py', '--discord', env_extra=_job_env(job_context, 'scheduler'))
-
-
-def run_intraday_scan_notify(job_context: dict | None = None) -> dict:
-    """Scheduled intraday scan with notifications enabled."""
-    return _run('intraday.py', '--discord', env_extra=_job_env(job_context, 'scheduler'))
-
-
-def run_review_scan_notify(job_context: dict | None = None) -> dict:
-    """Scheduled fakeout review with notifications enabled."""
-    return _run('intraday.py', '--review', '--discord', env_extra=_job_env(job_context, 'scheduler'))

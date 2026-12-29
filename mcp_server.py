@@ -1,10 +1,11 @@
 """
-mcp_server.py — read-only MCP server over the deployed breakout-signal REST API.
+mcp_server.py — MCP server over the deployed breakout-signal REST API.
 
 Two entry points, same tools:
   stdio  — `.venv/bin/python mcp_server.py`, wired up by .mcp.json for Claude Code.
   HTTP   — `http_app` below, dispatched at /mcp by asgi.py for claude.ai.
 
+Every tool only reads, except send_test_notification.
 Every tool filters and trims server-side so a single call never dumps the full
 multi-hundred-KB scan payload into the context.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import asynccontextmanager
@@ -34,9 +36,10 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotent
 
 mcp = MCPServer(
     name='breakout-signal',
-    instructions='Read-only access to the Thai SET breakout scanner, the market news calls and the record of every call. '
+    instructions='Access to the Thai SET breakout scanner, the market news calls and the record of every call. '
                  'Signals are EOD close-qualified; intraday fires are separate. '
-                 'To judge or improve a rule: get_ai_log first (what was already tested), then get_signal_log.',
+                 'To judge or improve a rule: get_ai_log first (what was already tested), then get_signal_log. '
+                 'Everything only reads, except send_test_notification: use it only when the user asks for a test.',
 )
 
 
@@ -261,6 +264,26 @@ def get_ai_log() -> dict:
     return _get('ai-log')
 
 
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False))
+def send_test_notification(channel: str) -> dict:
+    """Post one message marked TEST to a real Discord channel that other people read. Only when the user asks for it.
+
+    channel: 'th' (Thai orders), 'news' (market news) or 'discord' (failed job warnings).
+    """
+    want = channel.strip().lower()
+    if want not in ('th', 'news', 'discord'):
+        return {'sent': False, 'error': "channel must be 'th', 'news' or 'discord'"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'{BASE}/api/notify/test/{want}', method='POST'), timeout=30):
+            return {'sent': True, 'channel': want}
+    except urllib.error.HTTPError as e:
+        try:
+            why = json.load(e).get('detail')
+        except ValueError:
+            why = None
+        return {'sent': False, 'channel': want, 'error': why or f'HTTP {e.code}'}
+
+
 # ── HTTP transport ────────────────────────────────────────────────────────────
 # Built at import time so asgi.py can dispatch to it. stateless_http means each
 # request stands alone rather than being pinned to a session id the server has
@@ -269,8 +292,8 @@ def get_ai_log() -> dict:
 #
 # transport_security: the default host 127.0.0.1 auto-enables DNS-rebinding
 # protection allow-listing only localhost, so every request carrying the Railway
-# domain as Host is rejected with 421. Nothing here is writable or private — the
-# same data is already served unauthenticated over /api — so the localhost-only
+# domain as Host is rejected with 421. Nothing here is private, and the one
+# tool that sends (a fixed test message) adds nothing: all of it is already open over /api — so the localhost-only
 # check buys nothing.
 http_app = mcp.streamable_http_app(
     streamable_http_path='/mcp',
