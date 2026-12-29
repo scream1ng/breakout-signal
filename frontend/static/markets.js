@@ -80,11 +80,11 @@ function chart(id, pts, h, o) {
   const path = (k) => 'M' + pts.map((p, i) => `${X(i).toFixed(1)} ${Y(p[k]).toFixed(1)}`).join('L');
   const grid = (o.marks || []).filter((v) => v >= lo && v <= hi).map((v) => `<line x1="${left}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-width=".7"/><text x="0" y="${Y(v) + 4}" font-size="12" fill="var(--muted)">${o.label(v)}</text>`).join('');
   const years = (o.years || []).map(([i, s]) => `<text x="${X(i)}" y="${h - 4}" font-size="12" text-anchor="middle" fill="var(--muted)">${s}</text>`).join('');
-  const end = pts.length - 1, dot = o.marks ? `<circle cx="${X(end)}" cy="${Y(pts[end][1])}" r="4" fill="var(--ink)"/>` : '';
-  return `<div class="chart" ${id ? `data-chart="${id}" data-left="${left}" data-w="${w}"` : ''}><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(o.alt)}">${grid}${years}<path d="${path(2)}" fill="none" stroke="var(--fund)" stroke-width="1.6" stroke-linejoin="round"/><path d="${path(1)}" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round"/>${dot}<line class="cur" y1="4" y2="${h - foot}" stroke="var(--muted)" visibility="hidden"/></svg>${id ? '<div class="tip glass"></div>' : ''}</div>`;
+  const end = pts.length - 1, dot = o.marks ? `<circle cx="${X(end)}" cy="${Y(pts[end][1])}" r="4" fill="var(--up)"/>` : '';
+  return `<div class="chart" ${id ? `data-chart="${id}" data-left="${left}" data-w="${w}"` : ''}><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(o.alt)}">${grid}${years}<path d="${path(2)}" fill="none" stroke="var(--fund)" stroke-width="1.6" stroke-linejoin="round"/><path d="${path(1)}L${X(end).toFixed(1)} ${h - foot}L${left} ${h - foot}Z" fill="var(--up)" opacity=".1"/><path d="${path(1)}" fill="none" stroke="var(--up)" stroke-width="2.4" stroke-linejoin="round"/>${dot}<line class="cur" y1="4" y2="${h - foot}" stroke="var(--muted)" visibility="hidden"/></svg>${id ? '<div class="tip glass"></div>' : ''}</div>`;
 }
 
-const legend = (a, b) => `<div class="leg"><span><i style="background:var(--ink)"></i>${a}</span><span><i style="background:var(--fund)"></i>${b}</span></div>`;
+const legend = (a, b) => `<div class="leg"><span><i style="background:var(--up)"></i>${a}</span><span><i style="background:var(--fund)"></i>${b}</span></div>`;
 
 // The rule in one picture. Shapes only, no real prices.
 const dot = (x, y, c, t, dx, dy, a = 'start') => `<circle cx="${x}" cy="${y}" r="7" fill="var(--${c})" stroke="var(--card)" stroke-width="2"/><text x="${x + dx}" y="${y + dy}" text-anchor="${a}" fill="var(--${c}-text)" font-weight="700">${t}</text>`;
@@ -170,10 +170,10 @@ function backtest() {
   const d = R[m], years = [2018, 2020, 2022, 2024, 2026].map((y) => [d.ten.findIndex((p) => p[0] >= `${y}-01-01`), y]), now = d.ten.at(-1), test = solo && call(m)?.test;
   const wait = (k) => { let hi = 0, at, most = 0; for (const p of d.ten) { if (p[k] >= hi) { hi = p[k]; at = p[0]; } most = Math.max(most, new Date(p[0]) - new Date(at)); } return (most / 31557600000).toFixed(1); };
   const grew = (x) => x >= 10 ? Math.round(x) : x.toFixed(1);
-  return `<section><div class="big">${pct(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : ''}</section>
+  return `<section><div class="big">${tone(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : d.ann[0] < d.ann[1] ? '<p><b>Just holding made more. The rule only made the falls smaller.</b></p>' : ''}</section>
     <div class="half"><div class="stack"><section class="card pad">${chart('ten', d.ten, 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
-    ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${pct(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${pct(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]])}</div>
-    <div class="stack"><div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td>${pct(y[1])}</td><td>${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
+    ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${tone(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${tone(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]])}</div>
+    <div class="stack"><div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td><b>${tone(y[1])}</b></td><td class="muted">${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
     ${sec('Real calls since launch', '', record(m))}</div></div>`;
 }
 function faq() {
@@ -208,12 +208,12 @@ function macro() {
 }
 
 /* ── Status: did every job run? Not in the menu, only linked from the FAQ ── */
-const JOB = { market_th: 'Thai orders', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest', us_strongest: 'US Top 20', dividend: 'Thai Dividend 20', strong_calm: 'Thai Strong 10' };
+const JOB = { market_th: 'Thai orders', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest' };
 function status() {
   if (!S) return '<div class="loading"></div><div class="loading"></div>';
   if (S.failed) return OOPS('The status');
   const next = {}; for (const [id, at] of Object.entries(S.next_runs)) { const k = id.replace(/_\d+$/, ''); if (at && (!next[k] || at < next[k])) next[k] = at; }
-  const ids = [...new Set([...Object.keys(JOB), ...Object.keys(next), ...Object.keys(S.last_runs)])].filter((k) => next[k] || S.last_runs[k]);
+  const ids = [...new Set([...Object.keys(JOB), ...Object.keys(next)])].filter((k) => next[k]);
   const bad = ids.filter((k) => ['failed', 'stale'].includes(S.last_runs[k]?.status));
   const row = (k) => { const r = S.last_runs[k], wrong = bad.includes(k); return `<div class="item"><span class="grow"><b>${esc(JOB[k] || k)}</b><span class="muted s">${r ? `Ran ${when(r.started_at)}` : 'No recent run'}${next[k] ? ` · next ${when(next[k])}` : ''}</span>${wrong ? `<span class="down s">${esc((r.error || 'It stopped before the end.').slice(0, 200))}</span>` : ''}</span><b class="${wrong ? 'down' : r?.status === 'completed' ? 'up' : 'muted'}">${wrong ? 'Failed' : r?.status === 'completed' ? 'OK' : r ? 'Running' : 'Waiting'}</b></div>`; };
   return `<section><div class="big">${!S.scheduler_running ? 'Stopped' : bad.length ? `${bad.length} failed` : 'All working'}</div><p class="muted">${S.scheduler_running ? 'The daily checks run on their own.' : 'The daily checks are not running. Restart the app in Railway.'}</p></section>
