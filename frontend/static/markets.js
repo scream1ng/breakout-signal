@@ -1,7 +1,7 @@
-/* Signal (what to do), Portfolio (what is held), Backtest (does it work) and FAQ (how it works), for five markets.
+/* Signal (what to do), Portfolio (what is held), Backtest (does it work), Macro (the world today) and FAQ (how it works).
    Data: /api/markets (practice accounts), /api/news (gold and Bitcoin calls), /api/signal-log (record), /api/market-chart (prices)
-   and markets-results.json (10-year test). Amounts are percentages of the account, so they fit an account of any size. */
-const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'faq'];
+   /api/macro (world map), /api/system (the Status page) and markets-results.json (10-year test). Amounts are percentages of the account, so they fit an account of any size. */
+const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'macro', 'faq'], PLAIN = ['signal', 'macro', 'status'];   // plain: no market switch
 const NAME = { th: 'Thailand', au: 'Australia', us: 'USA', gold: 'Gold', btc: 'Bitcoin' }, SHORT = { th: 'TH', us: 'US', au: 'AU', gold: 'Gold', btc: 'BTC' };
 const FUND = { th: 'SET50 fund', au: 'ASX 200 fund', us: 'S&P 500 fund' }, CUR = { th: '฿', us: '$', au: 'A$', gold: '$', btc: '$' };
 const SURE = {
@@ -28,20 +28,20 @@ const ASK = {
 };
 // From 20,000 reshuffled 10-year runs of the backtest, slowed to 7% a year.
 const EXPECT = { th: 'Plan for about 7% a year, a fall of about 30% at some point, and a 1 in 4 chance of still being down after 5 years.' };
-const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18' };
-const TITLE = { signal: 'Signal', portfolio: 'Portfolio', backtest: 'Backtest', faq: 'FAQ' };
+const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', macro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.6 4 3.6 14 0 18M12 3c-3.6 4-3.6 14 0 18', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18', dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.400-1.400M17.3 6.700l1.400-1.400' };
+const TITLE = { signal: 'Signal', portfolio: 'Portfolio', backtest: 'Backtest', macro: 'Macro', faq: 'FAQ', status: 'Status' };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
 
 // Three candles, the last one breaks above the dashed old high. Same drawing as icon.svg.
 const LOGO = '<svg class="logo" viewBox="0 0 47 47" fill="currentColor" aria-hidden="true"><rect x="1" y="11.5" width="7" height="5" rx="2.2"/><rect x="10.5" y="11.5" width="7" height="5" rx="2.2"/><rect x="20" y="11.5" width="7" height="5" rx="2.2"/><rect x="1" y="26" width="11" height="19" rx="3"/><rect x="16" y="21.5" width="11" height="19" rx="3"/><rect x="31" y="2" width="15" height="34" rx="3.6"/></svg>';
 
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
-let D = null, R = null, N = null, L = null, failed = false, all = new Set(), pick = null, range = 1;
+let D = null, R = null, N = null, L = null, G = null, W = null, S = null, land = '764', failed = false, all = new Set(), pick = null, range = 1;
 // The address says where we are: #signal, #portfolio-us, #backtest-gold. So the phone's back swipe works.
 let page = 'signal', market = 'th';
 function where() {
   const [p, m] = location.hash.slice(1).split('-'); all.clear();
-  page = PAGES.includes(p) ? p : 'signal'; if (MARKETS.includes(m)) market = m;
+  page = p in TITLE ? p : 'signal'; if (MARKETS.includes(m)) market = m;
 }
 where();
 let done = new Set(); try { done = new Set(JSON.parse(store('bs_done') || '[]')); } catch { /* start empty */ }
@@ -104,7 +104,8 @@ const DRAW = {
 
 /* ── Shared pieces ── */
 const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
-const head = () => `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${page === 'signal' ? '' : `<div class="wide-only end">${seg()}</div>`}</header>`;
+const flip = () => { const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; return `<button class="flip" data-flip="1" aria-label="Switch to ${to} mode">${icon(to)}<span>${to === 'dark' ? 'Dark' : 'Light'} mode</span></button>`; };
+const head = () => `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${PLAIN.includes(page) ? '' : `<div class="wide-only end">${seg()}</div>`}${flip()}</header>`;
 const sec = (title, right, body) => `<section class="sec"><div class="row"><h2>${title}</h2>${right ? `<span class="end">${right}</span>` : ''}</div>${body}</section>`;
 const list = (rows) => `<div class="card list">${rows}</div>`;
 const more = (id, n) => `<button class="more" data-all="${id}">Show ${n} more</button>`;
@@ -169,8 +170,8 @@ function backtest() {
   const d = R[m], years = [2018, 2020, 2022, 2024, 2026].map((y) => [d.ten.findIndex((p) => p[0] >= `${y}-01-01`), y]), now = d.ten.at(-1), test = solo && call(m)?.test;
   const wait = (k) => { let hi = 0, at, most = 0; for (const p of d.ten) { if (p[k] >= hi) { hi = p[k]; at = p[0]; } most = Math.max(most, new Date(p[0]) - new Date(at)); } return (most / 31557600000).toFixed(1); };
   const grew = (x) => x >= 10 ? Math.round(x) : x.toFixed(1);
-  return `<div class="half"><div class="stack"><section><div class="big">${pct(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : ''}</section>
-    <section class="card pad">${chart('ten', d.ten, 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
+  return `<section><div class="big">${pct(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : ''}</section>
+    <div class="half"><div class="stack"><section class="card pad">${chart('ten', d.ten, 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
     ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${pct(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${pct(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]])}</div>
     <div class="stack"><div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td>${pct(y[1])}</td><td>${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
     ${sec('Real calls since launch', '', record(m))}</div></div>`;
@@ -179,7 +180,44 @@ function faq() {
   const m = market, sure = `<ul class="checks">${SURE[m][2].map(([ok, t]) => `<li><b role="img" aria-label="${ok ? 'Passed' : 'Weak point'}" class="${ok ? 'up' : 'down'}">${ok ? '✓' : '✕'}</b><span>${t}</span></li>`).join('')}</ul>`;
   const rows = [...ASK[m], ['How sure are we?', `<p><b>${SURE[m][0]}</b></p>${sure}`, 'sure'], ['Can I lose money?', `Yes. ${EXPECT[m] || 'Expect less than the backtest in real life.'}`]];
   return `<div class="half"><div class="card pad draw"><svg viewBox="0 0 360 186" role="img" aria-label="How the ${NAME[m]} rule works">${DRAW[m]}</svg></div><div class="card list">${rows.map(([q, a, id], i) => `<details class="qa" ${id ? `id="${id}"` : ''} ${i ? '' : 'open'}><summary>${q}</summary><div class="muted">${a}</div></details>`).join('')}</div></div>
-    <p class="muted s hint"><a href="/?tab=chart">Charts and older lists</a></p>`;
+    <p class="muted s hint"><a href="#status">System status</a></p>`;
+}
+
+/* ── Macro: how strong every market is against the world ── */
+const mix = (a, b, t) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')';
+const heat = (v) => { const t = Math.max(0, Math.min(1, (v - 30) / 55)), low = [224, 84, 95], mid = [227, 167, 46], high = [12, 155, 125]; return t < .5 ? mix(low, mid, t * 2) : mix(mid, high, t * 2 - 1); };
+const power = (x) => x.rsm_hist?.at(-1);
+const OOPS = (what) => `<div class="note" role="alert"><b>${what} could not load.</b>Try again in a few minutes.</div><button class="wide" data-again>Try again</button>`;
+function macro() {
+  if (!G) return '<div class="loading"></div><div class="loading"></div>';
+  if (!G.indices?.length) return OOPS('The markets');
+  const main = G.indices.filter((x) => !x.sub), on = {}, up = main.filter((x) => x.chg > 0).length;
+  for (const x of main) if (!x.noMap) on[x.iso] = x;
+  if (!on[land]) land = on['764'] ? '764' : Object.keys(on)[0];
+  const x = on[land], order = (rows) => [...rows].sort((a, b) => (power(b) ?? -1) - (power(a) ?? -1));
+  const row = (r, name, sub) => { const p = power(r); return `<div class="item hold"><i class="sw" style="background:${p == null ? 'var(--fill)' : heat(p)}"></i><span class="grow"><b class="cut">${esc(name)}</b><span class="muted s cut">${esc(sub)}</span></span><span class="w">${p == null ? '–' : Math.round(p)}</span><b class="g">${tone(r.chg, 1)}</b></div>`; };
+  const group = (title, id, rows, n) => rows.length ? sec(title, '', `<div class="cap"><span class="grow"></span><span>Strength</span><span class="g">Last day</span></div>${list(few(id, rows, n))}`) : '';
+  const quote = (r, dp = r.last >= 1000 ? 0 : 2) => r.last.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const map = W && !W.failed ? `<svg class="map" viewBox="0 0 820 300" role="img" aria-label="World map coloured by strength. The same numbers are in the list.">${Object.entries(W).map(([id, d]) => `<path d="${d}" ${on[id] ? `data-land="${id}" fill="${power(on[id]) == null ? 'var(--open)' : heat(power(on[id]))}"${id === land ? ' class="on"' : ''}` : 'fill="var(--open)"'}/>`).join('')}${on[land] && W[land] ? `<path d="${W[land]}" class="ring"/>` : ''}</svg>` : W ? '<p class="muted gap">The map could not load. The list still works.</p>' : '<div class="loading"></div>';
+  return `<section><div class="big">${up} of ${main.length}<small> markets went up</small></div><p class="muted">Last trading day · updated ${when(G.generated_at)}</p></section>
+    <section class="card pad">${map}${x ? `<div class="row picked"><i class="sw" style="background:${power(x) == null ? 'var(--fill)' : heat(power(x))}"></i><span class="grow"><b>${esc(x.ctry)}</b> <span class="muted s">${esc(x.idx)}</span></span><span class="end"><b>${tone(x.chg, 1)}</b> <span class="muted s">week ${pct(x.wk, 1)}</span></span></div>` : ''}
+      <div class="scale s muted"><span>Weak</span><i></i><span>Strong</span></div></section>
+    <p class="muted s hint">Strength goes from 1 to 99: how well it did against the world fund over the last month.</p>
+    <div class="trio"><div>${group('Stock markets', 'lands', order(G.indices).map((r) => row(r, r.sub ? r.idx : r.ctry, r.sub ? 'USA' : r.idx)), 8)}</div>
+    <div class="stack">${group('Commodities', 'things', order(G.commodities || []).map((r) => row(r, r.name, '$' + quote(r))), 8)}${group('Crypto', 'coins', order(G.crypto || []).map((r) => row(r, r.name, '$' + quote(r))), 8)}${group('Currencies', 'money', order(G.fx || []).map((r) => row(r, r.name, quote(r, r.dp ?? 2))), 8)}</div></div>`;
+}
+
+/* ── Status: did every job run? Not in the menu, only linked from the FAQ ── */
+const JOB = { market_th: 'Thai orders', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest', us_strongest: 'US Top 20', dividend: 'Thai Dividend 20', strong_calm: 'Thai Strong 10' };
+function status() {
+  if (!S) return '<div class="loading"></div><div class="loading"></div>';
+  if (S.failed) return OOPS('The status');
+  const next = {}; for (const [id, at] of Object.entries(S.next_runs)) { const k = id.replace(/_\d+$/, ''); if (at && (!next[k] || at < next[k])) next[k] = at; }
+  const ids = [...new Set([...Object.keys(JOB), ...Object.keys(next), ...Object.keys(S.last_runs)])].filter((k) => next[k] || S.last_runs[k]);
+  const bad = ids.filter((k) => ['failed', 'stale'].includes(S.last_runs[k]?.status));
+  const row = (k) => { const r = S.last_runs[k], wrong = bad.includes(k); return `<div class="item"><span class="grow"><b>${esc(JOB[k] || k)}</b><span class="muted s">${r ? `Ran ${when(r.started_at)}` : 'No recent run'}${next[k] ? ` · next ${when(next[k])}` : ''}</span>${wrong ? `<span class="down s">${esc((r.error || 'It stopped before the end.').slice(0, 200))}</span>` : ''}</span><b class="${wrong ? 'down' : r?.status === 'completed' ? 'up' : 'muted'}">${wrong ? 'Failed' : r?.status === 'completed' ? 'OK' : r ? 'Running' : 'Waiting'}</b></div>`; };
+  return `<section><div class="big">${!S.scheduler_running ? 'Stopped' : bad.length ? `${bad.length} failed` : 'All working'}</div><p class="muted">${S.scheduler_running ? 'The daily checks run on their own.' : 'The daily checks are not running. Restart the app in Railway.'}</p></section>
+    ${sec('Daily checks', '', list([...bad, ...ids.filter((k) => !bad.includes(k))].map(row).join('')))}`;
 }
 
 /* ── One stock: the same facts next to the chart on a computer and in a sheet on a phone ── */
@@ -269,6 +307,8 @@ function zoom(days) {
 
 /* ── Drawing ── */
 function body() {
+  if (page === 'macro') return macro();
+  if (page === 'status') return status();
   if (failed && !D) return '<div class="note" role="alert"><b>The page could not load.</b>Check your connection and try again.</div><button class="wide" data-retry>Try again</button>';
   if (!D) return '<div class="loading"></div><div class="loading"></div>';
   if (page === 'backtest') return backtest();
@@ -279,34 +319,37 @@ function body() {
   return `<div class="two"><div class="stack">${left}</div>${wide() ? panel() : ''}</div>`;
 }
 function draw(fresh) {
-  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
+  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range', 'flip'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
   const tabs = PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
-  $('#side').innerHTML = `<div class="brand">${LOGO}Breakout Signal</div><nav aria-label="Main">${tabs}</nav>`;
+  $('#side').innerHTML = `<div class="brand">${LOGO}Breakout Signal</div><nav aria-label="Main">${tabs}</nav>${flip()}`;
   const dock = $('#dock');   // built once, so the pills slide
   if (!dock.firstChild) dock.innerHTML = `${seg().replace('class="seg"', 'class="seg glass"')}<div class="tabs">${tabs}</div>`;
-  const [pill, bar] = dock.children; pill.hidden = page === 'signal' || !D;
-  pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.style.setProperty('--i', PAGES.indexOf(page));
+  const [pill, bar] = dock.children; pill.hidden = PLAIN.includes(page) || !D;
+  pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.style.setProperty('--i', PAGES.indexOf(page === 'status' ? 'faq' : page));
   dock.querySelectorAll('button').forEach((b) => (b.dataset.page || b.dataset.market) === (b.dataset.page ? page : market) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  const app = $('#app'); app.className = page === 'signal' ? '' : 'pill';
+  const app = $('#app'); app.className = PLAIN.includes(page) ? '' : 'pill';
   app.innerHTML = head() + body();
   if ($('#plot')) drawPlot(); else if (plot) { plot.remove(); plot = null; }
   const to = back && $(back) || fresh && $('main h1'); if (to) { if (to.matches('h1')) to.tabIndex = -1; to.focus({ preventScroll: true }); }
   if (fresh) { scrollTo(0, 0); app.scrollTop = 0; }
 }
-function go(p, m = market) { const to = p === 'signal' ? p : `${p}-${m}`; if (location.hash !== '#' + to) location.hash = to; else draw(true); }
-addEventListener('hashchange', () => { where(); if ($('#sheet').open) $('#sheet').close(); draw(true); loadLog(); });
+function go(p, m = market) { const to = PLAIN.includes(p) ? p : `${p}-${m}`; if (location.hash !== '#' + to) location.hash = to; else draw(true); }
+addEventListener('hashchange', () => { where(); if ($('#sheet').open) $('#sheet').close(); draw(true); loadPage(); });
 
 /* ── Events ── */
 addEventListener('click', (e) => {
   if (e.target === $('#sheet')) return $('#sheet').close();
+  const c = e.target.closest('[data-land]'); if (c) { land = c.dataset.land; draw(); return; }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.page) go(d.page);
+  if (d.flip) flipTheme();
+  else if (d.page) go(d.page);
   else if (d.market) go(page, d.market);
   else if (d.open) { pick = { m: d.open, t: d.t }; if (wide()) draw(); else openSheet(); }
   else if (d.range) { range = +d.range; document.querySelectorAll('[data-range]').forEach((x) => +x.dataset.range === range ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (plot && bars[drawn]) zoom(bars[drawn].candles); }
   else if (d.all) { all.add(d.all); draw(); }
   else if ('sure' in d) { go('faq'); setTimeout(() => { const q = $('#sure'); if (q) { q.open = true; q.scrollIntoView({ block: 'center' }); } }, 60); }
   else if ('close' in d) $('#sheet').close();
+  else if ('again' in d) { G = W = S = null; draw(); loadPage(); }
   else if ('redraw' in d) drawPlot();
   else if ('retry' in d) { failed = false; draw(); load(); }
 });
@@ -325,12 +368,12 @@ for (const ev of ['pointermove', 'pointerdown', 'pointerleave']) addEventListene
   tip.textContent = `${day(p[i][0])}: ${f(p[i][1])}, ${SOLO.includes(market) ? 'buy and keep' : 'market'} ${f(p[i][2])}`; tip.style.visibility = 'visible'; tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, x / w * box.width - tip.offsetWidth / 2)) + 'px';
 }, true);
 let size = innerWidth; addEventListener('resize', () => { if (innerWidth !== size) { size = innerWidth; if (wide() && sheet.open) sheet.close(); draw(); } });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (plot) drawPlot(); });
+addEventListener('theme', () => { document.querySelectorAll('.flip').forEach((b) => { b.outerHTML = flip(); }); if (plot) drawPlot(); });
 
 async function get(url) { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return await r.json(); } catch { return { failed: true }; } }
 let missed = false;
 sheet.addEventListener('close', () => { if (missed) redraw(); });   // data that came while a stock was open
-const redraw = () => { missed = sheet.open; if (D && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); };   // the FAQ needs no data, and a redraw would close its answers
+const redraw = () => { missed = sheet.open; if ((D || PLAIN.includes(page)) && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); };   // the FAQ needs no data, and a redraw would close its answers
 async function load() { const got = await get('/api/markets'); failed = !!got.failed; if (failed && D) return; if (failed) return draw(); D = got; redraw(); }
 // The rest comes on its own, so a problem there never hides the Thai orders.
 async function loadNews() { const got = await get('/api/news'); if (!got.failed || !N) N = got; redraw(); }
@@ -339,5 +382,10 @@ async function loadLog() {        // one market at a time, so rare gold calls ar
   if (m !== market) return; if (!got.failed || L?.of !== m) L = { ...got, of: m }; if (page === 'backtest') redraw();
 }
 async function loadResults() { const got = await get('/static/markets-results.json'); if (got.failed) return void setTimeout(loadResults, 5000); R = got; if (page === 'backtest') redraw(); }
-draw(); load(); loadNews(); loadLog(); loadResults();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { load(); loadNews(); } });
+async function loadPage() {       // what only one page needs
+  if (page === 'macro') { const [g, w] = await Promise.all([get('/api/macro'), W && !W.failed ? W : get('/static/world.json')]); W = w; if (g.indices?.length || !G?.indices?.length) G = g; if (page === 'macro') redraw(); }
+  else if (page === 'status') { S = await get('/api/system?limit=200'); if (page === 'status') redraw(); }
+  else loadLog();
+}
+draw(); load(); loadNews(); loadPage(); loadResults();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { load(); loadNews(); if (page !== 'backtest') loadPage(); } });

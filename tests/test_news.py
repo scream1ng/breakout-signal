@@ -178,3 +178,22 @@ def test_gold_shows_the_price_the_next_month_end_is_compared_with():
     x, _ = news.update('gold', None, frame, date(2027, 1, 11))
     assert x['month_end'] == pytest.approx(close.asof(pd.Timestamp('2026-01-31'))) and x['year_ago'] == pytest.approx(close['2026-01-08'])
     assert f"${x['month_end']:,.0f}" in news.level('gold', x)
+
+
+def test_ai_can_send_a_test_message(monkeypatch):
+    """The tool calls the site's own test address, and says why when nothing was sent."""
+    import io
+    import urllib.error
+    import mcp_server
+    asked = []
+
+    def site(req, timeout):
+        asked.append((req.method, req.full_url))
+        if req.full_url.endswith('/news'):
+            raise urllib.error.HTTPError(req.full_url, 502, '', {}, io.BytesIO(b'{"detail": "DISCORD_WEBHOOK_NEWS is not set"}'))
+        return io.BytesIO(b'{}')
+    monkeypatch.setattr(mcp_server.urllib.request, 'urlopen', site)
+    assert mcp_server.send_test_notification(' TH ') == {'sent': True, 'channel': 'th'}
+    assert asked == [('POST', f'{mcp_server.BASE}/api/notify/test/th')]
+    assert mcp_server.send_test_notification('news')['error'] == 'DISCORD_WEBHOOK_NEWS is not set'
+    assert not mcp_server.send_test_notification('../jobs/run/news')['sent'] and len(asked) == 2

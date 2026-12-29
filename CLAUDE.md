@@ -39,10 +39,7 @@ main_app.py             ← FastAPI serves web dashboard + REST API
       │
       ▼
 Browser: http://localhost:8080
-  ├── /              → Dashboard tab  (scheduler status, job history, intraday/EOD signals)
-  ├── /backtest      → Backtest tab   (per-stock backtest stats)
-  ├── /watchlist     → Watchlist tab  (stocks near breakout level)
-  └── /chart         → Chart view     (generated HTML chart)
+  └── /              → the whole site: Signal, Portfolio, Backtest, Macro, FAQ (old links open it too)
 ```
 
 ---
@@ -92,10 +89,12 @@ breakout-signal/
 │   └── logs/               ← Structured job logs (future use)
 │
 ├── frontend/               ← Web dashboard SPA
-│   ├── index.html          ← Alpine.js + Tailwind — 3 tabs
+│   ├── markets.html        ← The page shell
 │   └── static/
-│       ├── app.js          ← All fetch + UI logic
-│       └── style.css       ← Custom overrides
+│       ├── markets.js      ← All pages, plain JavaScript
+│       ├── markets.css     ← Colours and layout, light and dark
+│       ├── theme.js        ← Light or dark switch
+│       └── world.json      ← Country outlines for the Macro map
 │
 ├── output/                 ← Chart generation (unchanged)
 │   ├── chart_interactive.py
@@ -182,7 +181,7 @@ Discord gets a summary on Saturday, and a message on the day a call changes.
 | Bitcoin | buy 3% above the 200-day average, sell 3% below |
 
 - `DailyState` key `signal_log` keeps every call of every market (Thai orders too) with the price move after 1 week, 1 month and 3 months.
-- AI access over `/mcp`: `get_market_news`, `get_signal_log`, `get_ai_log`. Read-only.
+- AI access over `/mcp`: `get_market_news`, `get_signal_log`, `get_ai_log`. Read-only, except `send_test_notification` (one test message to Discord, only when the user asks).
 - **Before changing any rule, read `AI_LOG.md`. After testing an idea, add an entry there, also when it failed.**
 - The Backtest page reads `frontend/static/markets-results.json`, a fixed 10-year backtest.
 
@@ -191,6 +190,7 @@ Discord gets a summary on Saturday, and a message on the day a call changes.
 ## Notification Routing
 
 Discord only. No LINE.
+The scheduled breakout scans below no longer send messages (turned off 2026-12-29, replaced by the `th` and `news` channels). They still run and save their results. `--discord` on the command line still sends.
 
 | Notification | Trigger | Type |
 |---|---|---|
@@ -260,18 +260,17 @@ Open `http://localhost:8080` after starting app.
 
 | Tab | URL | Content |
 |---|---|---|
-| **Markets** | `/` | Four pages: Signal, Portfolio, Backtest, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer, clicking a stock opens its price chart. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
-| **Dashboard** | `/?tab=chart` | Scheduler status, job cards (last run / next run / duration / error), run history table |
-| **Portfolio** | `/portfolio` | Equity summary, open positions, closed trade history |
-| **Signals** | `/signals` | Today's triggered breaks, current watchlist |
-| **Charts** | `/chart` | Auto-generated interactive chart |
+| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer, clicking a stock opens its price chart. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
+| **Macro** | `/#macro` | World map and lists: how strong each market is against the world fund |
+| **Status** | `/#status` | Did every job run. Not in the menu, linked at the end of the FAQ |
 
-Dashboard auto-refreshes every 60 seconds. All data from REST API:
+The old breakout pages, US Top 20, Dividend 20 and Strong 10 were taken off the site on 2026-12-29. Their jobs and APIs still run. All data from REST API:
 
 | Endpoint | Returns |
 |---|---|
 | `GET /api/markets` | The three paper accounts |
 | `GET /api/market-chart/{market}/{code}` | 3 years of daily prices, only for a stock on the page |
+| `GET /api/macro` | World markets, commodities, crypto and currencies |
 | `GET /api/news` | Today's calls for USA, Australia, gold, Bitcoin |
 | `GET /api/signal-log` | The record of every call and its result |
 | `GET /api/system` | Scheduler running, next run times, job run history |
@@ -333,7 +332,7 @@ py -m tests.test_settrade
 | 18:20, 19:50, 21:20 New York | | `market_us` |
 | 08:05, 09:35 every day | 01:05, 02:35 | `news` |
 
-Every job writes `JobRun` row to DB — visible in real-time on Dashboard tab.
+Every job writes `JobRun` row to DB — visible on the Status page (`/#status`).
 
 ---
 

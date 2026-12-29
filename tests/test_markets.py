@@ -453,7 +453,8 @@ def test_home_is_the_markets_page_and_old_links_still_open_the_old_pages(monkeyp
     import main_app
     monkeypatch.setattr(k, 'load', lambda m: None)
     with TestClient(main_app.app) as client:
-        assert 'markets.js?v=' in client.get('/').text and 'bs-app.jsx' in client.get('/?tab=us').text and 'bs-app.jsx' in client.get('/backtest').text
+        assert all('markets.js?v=' in client.get(p).text for p in ('/', '/?tab=us', '/backtest'))   # old links open the new page
+        assert all('theme.js?v=' in client.get(p).text for p in ('/', '/?tab=chart')) and all(client.get(f'/static/{f}').status_code == 200 for f in ('theme.js', 'world.json'))
         body = client.get('/api/markets').json()
         assert set(body) == {'th', 'au', 'us'} and not body['th']['started'] and body['us']['info']
 

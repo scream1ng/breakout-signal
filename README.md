@@ -102,15 +102,14 @@ breakout-signal/
 │   │
 │   └── logs/               ← Structured job logs (future use)
 │
-├── frontend/               ← Web dashboard SPA (React 18 via CDN + Babel, no build step)
-│   ├── index.html          ← Terminal CSS + font/script wiring
+├── frontend/               ← Website, plain JavaScript, no build step
+│   ├── markets.html        ← The page shell
 │   └── static/
-│       ├── bs-data.jsx     ← shared helpers (formatters, tickerText/Full, CC, CRIT_COLOR)
-│       ├── bs-app.jsx      ← app shell: topbar, slim nav rail, 4 tabs, all API/state
-│       ├── bs-views.jsx    ← views: chart workspace, portfolio, backtest, jobs, FAQ drawer
-│       ├── bt-chart.jsx    ← React chart panel (fetches /api/chart/{ticker})
-│       ├── bt-screener.jsx ← Screener RRG view (chart-style 2-pane: RRG map + sector leaderboard; click a stock → chart loads in the left pane)
-│       └── lwc-render.js   ← shared lightweight-charts renderer (also inlined by --view)
+│       ├── markets.js      ← All pages (Signal, Portfolio, Backtest, Macro, FAQ, Status)
+│       ├── markets.css     ← Colours and layout, light and dark
+│       ├── theme.js        ← Light or dark switch
+│       ├── world.json      ← Country outlines for the Macro map
+│       └── lwc-render.js   ← lightweight-charts renderer for the --view command
 │
 ├── output/                 ← Chart data builder + CLI --view
 │   ├── chart_interactive.py ← get_chart_data() → per-stock dict (candles/EMA/SMA/signals/trades)

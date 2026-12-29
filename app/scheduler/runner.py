@@ -242,9 +242,9 @@ def _tracked(job_name: str, fn: Callable, *args, trigger_source: str = 'schedule
 def register_jobs() -> None:
     """Register all production scheduled jobs with APScheduler."""
     from app.scheduler.jobs import (
-        run_eod_scan_notify,
-        run_intraday_scan_notify,
-        run_review_scan_notify,
+        run_eod_scan,
+        run_intraday_scan,
+        run_review_scan,
         run_us_strongest,
         run_dividend,
         run_strong_calm,
@@ -263,7 +263,7 @@ def register_jobs() -> None:
     eod_hour_bkk, eod_minute_bkk = map(int, EOD_BKK_SLOT.split(':'))
     scheduler.add_job(
         _tracked, 'cron',
-        args=['eod_scan', run_eod_scan_notify],
+        args=['eod_scan', run_eod_scan],
         day_of_week='mon-fri', hour=(eod_hour_bkk - 7) % 24, minute=eod_minute_bkk,
         id='eod_scan', replace_existing=True,
     )
@@ -274,7 +274,7 @@ def register_jobs() -> None:
         h_utc = (h - 7) % 24
         scheduler.add_job(
             _tracked, 'cron',
-            args=['intraday_scan', run_intraday_scan_notify],
+            args=['intraday_scan', run_intraday_scan],
             day_of_week='mon-fri', hour=h_utc, minute=m,
             id=f'intraday_{i}', replace_existing=True,
         )
@@ -284,7 +284,7 @@ def register_jobs() -> None:
         h, m = map(int, t_bkk.split(':'))
         scheduler.add_job(
             _tracked, 'cron',
-            args=['review_scan', run_review_scan_notify],
+            args=['review_scan', run_review_scan],
             day_of_week='mon-fri', hour=(h - 7) % 24, minute=m,
             id='review_scan' if i == 0 else f'review_scan_{i}', replace_existing=True,
         )

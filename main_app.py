@@ -5,8 +5,7 @@ Run locally:   uvicorn main_app:app --reload --port 8080
 Deploy:        Procfile → web: uvicorn main_app:app --host 0.0.0.0 --port $PORT
 
 Serves:
-  /             → frontend/markets.html (Thailand, Australia, US)
-  /?tab=...     → frontend/index.html  (charts and older lists)
+  /             → frontend/markets.html (the whole site)
   /static/      → frontend/static/
   /chart        → frontend/chart.html (or DB-persisted chart_html)
   /api/system   → scheduler status + job history
@@ -45,17 +44,10 @@ def _frontend_asset_version() -> str:
         return commit_sha[:12]
 
     candidates = [
-        os.path.join(FRONTEND_DIR, 'index.html'),
-        os.path.join(STATIC_DIR, 'app.js'),
-        os.path.join(STATIC_DIR, 'style.css'),
-        os.path.join(STATIC_DIR, 'bs-data.jsx'),
-        os.path.join(STATIC_DIR, 'bs-views.jsx'),
-        os.path.join(STATIC_DIR, 'bt-screener.jsx'),
-        os.path.join(STATIC_DIR, 'bt-macro.jsx'),
-        os.path.join(STATIC_DIR, 'bt-us.jsx'),
-        os.path.join(STATIC_DIR, 'bs-app.jsx'),
+        os.path.join(FRONTEND_DIR, 'markets.html'),
         os.path.join(STATIC_DIR, 'markets.css'),
         os.path.join(STATIC_DIR, 'markets.js'),
+        os.path.join(STATIC_DIR, 'theme.js'),
     ]
     latest_mtime = 0
     for path in candidates:
@@ -121,30 +113,25 @@ app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
 
 
 # ── Chart route (legacy) ─────────────────────────────────────────────────────
-# Charts now render natively in the SPA via /api/chart/{ticker}. Keep this path
-# as a redirect for old bookmarks/links — optionally honoring ?ticker=.
+# Old bookmarks go to the home page.
 @app.get('/chart', include_in_schema=False)
-def serve_chart(ticker: str = ''):
-    target = '/'
-    if ticker:
-        target = f'/?tab=chart&ticker={ticker}'
-    return RedirectResponse(url=target)
+def serve_chart():
+    return RedirectResponse(url='/')
 
 
 # ── SPA catch-all ─────────────────────────────────────────────────────────────
 @app.get('/', include_in_schema=False)
 @app.get('/{full_path:path}', include_in_schema=False)
-def spa(full_path: str = '', tab: str = ''):
+def spa(full_path: str = ''):
     # Let /docs and /api and /static pass through to their mounts first.
     # This catch-all only fires for unknown paths → serve the SPA shell.
-    # The home page is the three markets; ?tab=... opens the charts and older lists.
-    index = os.path.join(FRONTEND_DIR, 'index.html' if tab or full_path else 'markets.html')
+    index = os.path.join(FRONTEND_DIR, 'markets.html')
     if os.path.exists(index):
         with open(index, encoding='utf-8') as f:
             html = f.read()
 
         asset_version = _frontend_asset_version()
-        for fname in ('style.css', 'app.js', 'bs-data.jsx', 'bs-views.jsx', 'bt-screener.jsx', 'bt-macro.jsx', 'bt-us.jsx', 'bs-app.jsx', 'markets.css', 'markets.js'):
+        for fname in ('markets.css', 'markets.js', 'theme.js'):
             html = html.replace(f'/static/{fname}', f'/static/{fname}?v={asset_version}')
         return HTMLResponse(html)
     return {'detail': 'Frontend not found — run from project root'}
