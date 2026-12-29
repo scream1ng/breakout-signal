@@ -146,4 +146,4 @@ function DividendHelp() {
   );
 }
 
-Object.assign(window, { DividendView, DividendHelp });
+Object.assign(window, { DividendView, DividendHelp, DvOrders, dvBaht, dvDay });

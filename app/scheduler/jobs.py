@@ -131,6 +131,41 @@ def run_dividend(job_context: dict | None = None) -> dict:
     return run_day(job_context)
 
 
+def run_strong_calm(job_context: dict | None = None) -> dict:
+    """Thai Strong 10 — weekday mornings. Makes one list a month, after the 10th trading day."""
+    from app.core.strong_calm import run_day
+    return run_day(job_context)
+
+
+def run_market_th(job_context: dict | None = None) -> dict:
+    """Thailand paper account, after every SET close."""
+    from app.core.markets import run
+    return run('th')
+
+
+def run_market_au(job_context: dict | None = None) -> dict:
+    """Australia paper account, after every ASX close. A new list comes once a month."""
+    from app.core.markets import run
+    return run('au')
+
+
+def run_market_us(job_context: dict | None = None) -> dict:
+    """US paper account (information only), after every US close. A new list comes once a month."""
+    from app.core.markets import run
+    return run('us')
+
+
+def run_news(job_context: dict | None = None) -> dict:
+    """USA, Australia, gold and Bitcoin calls, and the record of every call. Every morning, after the US close."""
+    from app.core.news import run
+    return run()
+
+
+def run_live_backtest(job_context: dict | None = None) -> dict:
+    """Backtest of the paper-trading rules for the Backtest tab — Mon-Fri 17:40 BKK, after the EOD scan."""
+    return _run('backtest_live.py', env_extra=_job_env(job_context, 'manual_job'))
+
+
 def run_eod_scan(job_context: dict | None = None) -> dict:
     """EOD watchlist scan — Mon-Fri 16:45 BKK (09:45 UTC)."""
     return _run('main.py', env_extra=_job_env(job_context, 'manual_job'))

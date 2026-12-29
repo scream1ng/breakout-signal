@@ -1,8 +1,8 @@
 /* bs-app.jsx — Terminal shell with real API integration. */
-const { Topbar, NavRail, BREAKOUT_PAGES, BreakoutTabs, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, DividendView, HelpDrawer, RunModal } = window;
+const { Topbar, NavRail, BREAKOUT_PAGES, BreakoutTabs, ChartWorkspace, BacktestView, PortfolioView, JobsView, ScreenerView, MacroPage, UsStrongestView, DividendView, StrongView, HelpDrawer, RunModal } = window;
 const { bkkDateIso, isMarketOpenOrLater, tickerText } = window.BS;
 
-const TABS = ['chart', 'screener', 'macro', 'portfolio', 'dividend', 'us', 'backtest', 'jobs'];
+const TABS = ['chart', 'screener', 'macro', 'portfolio', 'dividend', 'strong', 'us', 'backtest', 'jobs'];
 
 const JOB_DEFS = [
   { name: 'intraday_scan', label: 'Intraday Scan',  next_key: 'intraday_scan' },
@@ -54,6 +54,7 @@ function App() {
   const [portfolio, setPortfolio] = React.useState(null);
   const [usTop, setUsTop] = React.useState(null);
   const [dividend, setDividend] = React.useState(null);
+  const [strong, setStrong] = React.useState(null);
   const [running, setRunning] = React.useState({});
   const [notifying, setNotifying] = React.useState({});
   const [log, setLog] = React.useState([]);
@@ -193,6 +194,15 @@ function App() {
     } catch (e) { pushLog(`ERROR loadUsTop: ${e.message}`); setUsTop(false); return false; }
   };
 
+  const loadStrong = async () => {
+    try {
+      const r = await fetch('/api/strong-calm');
+      if (!r.ok) throw new Error(r.statusText);
+      setStrong(await r.json());
+      return true;
+    } catch (e) { pushLog(`ERROR loadStrong: ${e.message}`); setStrong(false); return false; }
+  };
+
   const loadDividend = async () => {
     try {
       const r = await fetch('/api/dividend');
@@ -249,6 +259,7 @@ function App() {
     if (tab === 'portfolio' && portfolio === null) loadPortfolio();
     if (tab === 'us'        && usTop     === null) loadUsTop();
     if (tab === 'dividend'  && dividend  === null) loadDividend();
+    if (tab === 'strong'    && strong    === null) loadStrong();
   }, [tab]);
 
   /* ── Actions ─────────────────────────────────────────────── */
@@ -297,6 +308,7 @@ function App() {
       if (tab === 'portfolio') tasks.push(loadPortfolio());
       if (tab === 'us')        tasks.push(loadUsTop());
       if (tab === 'dividend')  tasks.push(loadDividend());
+      if (tab === 'strong')    tasks.push(loadStrong());
       const ok = (await Promise.all(tasks)).every(Boolean);
       showToast(ok ? 'Data refreshed' : 'Some data failed to load', ok);
       pushLog(ok ? 'Refresh complete' : 'Refresh partial — check log');
@@ -325,6 +337,7 @@ function App() {
           </div>}
         {tab === 'macro'     && <MacroPage macro={macro} />}
         {tab === 'dividend'  && <DividendView data={dividend} />}
+        {tab === 'strong'    && <StrongView data={strong} />}
         {tab === 'us'        && <UsStrongestView data={usTop} />}
         {tab === 'jobs'      &&
           <JobsView jobs={jobs} runs={recentRuns} running={running} onRun={runJob}

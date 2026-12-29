@@ -100,12 +100,21 @@ def get_screener():
 
 
 # ── GET /api/backtest ─────────────────────────────────────────────────────────
+def _live_backtest() -> dict | None:
+    from app.core.live_backtest import STATE_KEY
+    from app.storage.state import load_state
+    return load_state(STATE_KEY)
+
+
 @router.get('/backtest')
 def get_backtest():
+    """`live` = the paper-trading rules day by day (what the tab shows). The older per-stock
+    numbers buy at a price that was only known after the close, so they are too high."""
     data = _read_scan()
     if not data:
-        return {'date': None, 'overall_bt': None, 'rows': [], 'intraday_bt': None}
+        return {'date': None, 'overall_bt': None, 'rows': [], 'intraday_bt': None, 'live': _live_backtest()}
     return {
+        'live':       _live_backtest(),
         'date':       data.get('date'),
         'overall_bt': data.get('overall_bt'),
         'rows':       data.get('backtest_rows', []),

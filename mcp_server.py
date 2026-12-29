@@ -34,8 +34,9 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotent
 
 mcp = MCPServer(
     name='breakout-signal',
-    instructions='Read-only access to the Thai SET breakout scanner. '
-                 'Signals are EOD close-qualified; intraday fires are separate.',
+    instructions='Read-only access to the Thai SET breakout scanner, the market news calls and the record of every call. '
+                 'Signals are EOD close-qualified; intraday fires are separate. '
+                 'To judge or improve a rule: get_ai_log first (what was already tested), then get_signal_log.',
 )
 
 
@@ -69,8 +70,8 @@ def _trim(rows: list[dict], keys: tuple[str, ...], limit: int) -> dict:
 
 @mcp.tool(annotations=READ_ONLY)
 def get_scan_summary() -> dict:
-    """Latest EOD scan: date, universe size, signal/watchlist counts, and the
-    overall backtest stats for that run. Start here to see how fresh data is."""
+    """Latest EOD scan: date, universe size and signal/watchlist counts.
+    Start here to see how fresh data is. For past results use get_backtest."""
     d = _get('scan/latest')
     return {
         'date': d.get('date'),
@@ -78,7 +79,6 @@ def get_scan_summary() -> dict:
         'n_stocks': d.get('n_stocks'),
         'n_signals': d.get('n_signals'),
         'n_watching': d.get('n_watching'),
-        'overall_bt': d.get('overall_bt'),
         'base_url': BASE,
     }
 
@@ -138,25 +138,24 @@ def get_watchlist(ma_group: str = '', min_rsm: float = 0.0,
 @mcp.tool(annotations=READ_ONLY)
 def get_backtest(ticker: str = '', sort_by: str = 'pnl_pct',
                  limit: int = 25) -> dict:
-    """Per-ticker backtest results from the last EOD scan.
+    """Backtest of the paper-trading rules, day by day with one cash account (last ~2 years).
 
-    ticker: one symbol (e.g. TOP) returns its full row including the per-label
-            breakdown. Empty returns a ranked slice.
-    sort_by: pnl_pct, wr, trades, or rsm.
+    ticker: one symbol (e.g. TOP) returns its row. Empty returns a ranked slice.
+    sort_by: pnl_pct, wr, or trades. pnl_pct is % of the whole account.
     """
-    d = _get('backtest')
-    rows = d.get('rows', [])
+    d = _get('backtest').get('live')
+    if not d:
+        return {'error': 'no backtest yet; it runs on weekdays at 17:40 Bangkok time'}
+    rows = d['rows']
     if ticker:
         want = ticker.strip().upper().removesuffix('.BK')
         match = next((r for r in rows if str(r.get('ticker', '')).upper() == want), None)
-        return match or {'error': f'{want} not in the last scan universe',
-                         'universe_size': len(rows)}
-    if sort_by not in ('pnl_pct', 'wr', 'trades', 'rsm'):
-        return {'error': 'sort_by must be pnl_pct, wr, trades, or rsm'}
+        return match or {'error': f'{want} had no trades in this backtest'}
+    if sort_by not in ('pnl_pct', 'wr', 'trades'):
+        return {'error': 'sort_by must be pnl_pct, wr, or trades'}
     rows = sorted(rows, key=lambda r: r.get(sort_by) or 0, reverse=True)
-    keys = ('ticker', 'sector', 'trades', 'wr', 'pnl_pct', 'rsm',
-            'has_signal', 'has_pending')
-    return {'date': d.get('date'), 'overall_bt': d.get('overall_bt'),
+    keys = ('ticker', 'trades', 'open', 'wr', 'avg_win', 'avg_loss', 'pnl_pct')
+    return {'from': d['from'], 'to': d['to'], 'overall': d['overall'],
             'sort_by': sort_by, **_trim(rows, keys, limit)}
 
 
@@ -234,6 +233,32 @@ def get_financials(ticker: str) -> dict:
     and year, in million THB. From Yahoo Finance, which has gaps for Thai
     stocks: a missing line means unknown, not zero."""
     return _get('financials/' + urllib.parse.quote(ticker.strip().upper(), safe=''))
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_market_news() -> dict:
+    """Today's call (Buy, Hold, Sell, Wait) for the USA, Australia, gold and Bitcoin, with the reason,
+    the 10-year-plus backtest, and what following the calls has made since the first live day."""
+    return _get('news')
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_signal_log(market: str = '', limit: int = 25) -> dict:
+    """The record of every live call, newest first, for testing the rules.
+
+    market: th, au, us (stock orders), gold, btc. Empty = all.
+    after:  % move 1 week, 1 month and 3 months later, from the first close after the call, dividends included.
+    fund:   the same for that market's index fund. score: summary per market. rules: rule version.
+    Few finished calls prove nothing; check 'finished' before drawing conclusions.
+    """
+    d = _get('signal-log?' + urllib.parse.urlencode({'market': market.strip().lower(), 'limit': _cap(limit)}))
+    return {**d, 'checks': {a: rows[-_cap(limit):] for a, rows in d['checks'].items()}}
+
+
+@mcp.tool(annotations=READ_ONLY)
+def get_ai_log() -> dict:
+    """What was already tested, what was rejected and why, and ideas still open. Read it before proposing a rule change."""
+    return _get('ai-log')
 
 
 # ── HTTP transport ────────────────────────────────────────────────────────────

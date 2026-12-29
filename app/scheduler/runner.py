@@ -247,7 +247,15 @@ def register_jobs() -> None:
         run_review_scan_notify,
         run_us_strongest,
         run_dividend,
+        run_strong_calm,
+        run_market_th,
+        run_market_au,
+        run_market_us,
+        run_news,
+        run_live_backtest,
     )
+    from app.core.markets import MARKETS
+    from app.core.news import CHECKS
 
     scheduler = get_scheduler()
 
@@ -298,6 +306,40 @@ def register_jobs() -> None:
         args=['dividend', run_dividend],
         day_of_week='mon-fri', hour=1, minute='5,35',
         id='dividend', replace_existing=True,
+    )
+
+    # ── Thai Strong 10: Mon-Fri 01:20 UTC = 08:20 BKK ────────────────────────
+    # Does nothing except on the morning after the month's 10th trading day.
+    # The 08:50 slot only does something if 08:20 failed or was missed.
+    scheduler.add_job(
+        _tracked, 'cron',
+        args=['strong_calm', run_strong_calm],
+        day_of_week='mon-fri', hour=1, minute='20,50',
+        id='strong_calm', replace_existing=True,
+    )
+
+    # ── Three market accounts, after each market's own close in its own time zone, and the morning news ──
+    # The later slots only do something if prices were late or a run was missed.
+    for name, fn, zone, days, slots in (
+        ('market_th', run_market_th, 'Asia/Bangkok', 'mon-fri', MARKETS['th']['checks']),
+        ('market_au', run_market_au, 'Australia/Sydney', 'mon-fri', MARKETS['au']['checks']),
+        ('market_us', run_market_us, 'America/New_York', 'mon-fri', MARKETS['us']['checks']),
+        ('news', run_news, 'Asia/Bangkok', 'mon-sun', CHECKS),
+    ):
+        for i, slot in enumerate(slots):
+            hour, minute = map(int, slot.split(':'))
+            scheduler.add_job(
+                _tracked, 'cron', args=[name, fn], timezone=zone,
+                day_of_week=days, hour=hour, minute=minute,
+                id=name if i == 0 else f'{name}_{i}', replace_existing=True,
+            )
+
+    # ── Backtest tab: Mon-Fri 10:40 UTC = 17:40 BKK, well after the EOD scan ──
+    scheduler.add_job(
+        _tracked, 'cron',
+        args=['live_backtest', run_live_backtest],
+        day_of_week='mon-fri', hour=10, minute=40,
+        id='live_backtest', replace_existing=True,
     )
 
     logger.info('Registered %d jobs', len(scheduler.get_jobs()))

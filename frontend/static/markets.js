@@ -1,0 +1,343 @@
+/* Signal (what to do), Portfolio (what is held), Backtest (does it work) and FAQ (how it works), for five markets.
+   Data: /api/markets (practice accounts), /api/news (gold and Bitcoin calls), /api/signal-log (record), /api/market-chart (prices)
+   and markets-results.json (10-year test). Amounts are percentages of the account, so they fit an account of any size. */
+const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'faq'];
+const NAME = { th: 'Thailand', au: 'Australia', us: 'USA', gold: 'Gold', btc: 'Bitcoin' }, SHORT = { th: 'TH', us: 'US', au: 'AU', gold: 'Gold', btc: 'BTC' };
+const FUND = { th: 'SET50 fund', au: 'ASX 200 fund', us: 'S&P 500 fund' }, CUR = { th: '฿', us: '$', au: 'A$', gold: '$', btc: '$' };
+const SURE = {
+  gold: ['Smoother, not richer', 0, [[1, 'Smaller worst fall: 27%, just holding 34%'], [0, 'Earned less than holding: 9.3% a year against 12.2%'], [0, 'Beat holding in only 1 of the last 10 years'], [0, 'Picked as the best of eight rules on the same prices, so part of it may be luck']]],
+  btc: ['Promising, not proven', 0, [[1, 'Smaller falls in both halves of the test, 2015 to 2020 and 2021 to 2026'], [1, 'Much better than holding in the crash years 2018, 2022 and 2026'], [0, 'Still fell 64% at worst'], [0, 'Most of the profit came in 2017. Without it: about 19% a year, holding 15%'], [0, 'Picked as the best of eight rules on the same prices, so part of it may be luck']]],
+  th: ['Strongest evidence', 1, [[1, 'Beat random picks in 2003 to 2010, years it had never seen'], [1, 'Still ahead with only companies listed by 2012'], [0, 'Leans on big winners. Without 2021 it made 5.5% a year, the fund 2.2%'], [0, 'Barely beat random picks in 12 other countries before 2006'], [0, 'Failed companies are missing from the data. Counting them, expect nearer 7% a year']]],
+  au: ['Promising, not proven', 0, [[1, 'Beat the fund in 75% of 5-year holds since 2010'], [1, 'The same idea beat random picks in 11 of 12 other countries before 2006'], [0, 'Since October 2022 it made 29%, the fund 58%'], [0, 'Most of the lead came in 2019. Without that year it made 8.0% a year, the fund 7.5%'], [0, 'Only matched random picks with companies listed by 2012'], [0, 'Behind the fund when limited to big, busy stocks']]],
+  us: ['Not proven', 0, [[1, 'Beat the fund in 85% of 5-year holds since 2010'], [1, 'Beat random picks in 1975 to 1999, most clearly after 1984'], [0, 'About level with random picks in 2000 to 2005'], [0, 'Behind the fund in 2009 to 2012']]],
+};
+/* ── FAQ: [question, answer] ── */
+const LIST_BUY = (n) => `Once a month, the ${n} stocks are ranked by how far the price is above its 200-day average (the average price of the last 200 days). The top 15 fill the empty places.`;
+const LATE = 'Follow only the new buys from today. Don\'t copy old positions: their best days may be over. Your result will differ from the portfolio page at first.';
+const CLOSED = 'Use the next day the market is open. The page knows the main holidays, but not every one.';
+const ASK = {
+  th: [['When do I buy?', 'The day after a stock closes at a new 2-year high. It must trade at least ฿10 million a day.'], ['When do I sell?', 'The day after it closes 15% below its highest close since you bought it. Sell all of it. There is no profit target: a few big winners make most of the profit.'],
+    ['How much do I buy?', 'The percentage on the Signal page, usually 10% of your account. That makes 10 stocks at most.'], ['How many shares is that?', 'Example: 10% of ฿200,000 is ฿20,000. At ฿14.50 a share that is 1,300 shares, because Thai shares are sold in lots of 100. If 10% is not enough for 100 shares, skip that stock. ฿300,000 or more works best.'],
+    ['What time do I order?', 'Any time that day, sells first. Don\'t chase the price up. One day late cost nothing in tests, five days late cost about 4 points a year.'], ['Why does buying stop sometimes?', 'When the SET50 fund is below its 200-day average, the market is falling. Then buy nothing, and keep what you hold until it sells.'], ['I start today. What now?', LATE], ['What if the market is closed?', CLOSED]],
+  us: [['When do I buy?', LIST_BUY('500 busiest')], ['When do I sell?', 'At the monthly check, when a stock has left the top quarter of the list. Between place 15 and there, keep it.'], ['How much do I buy?', 'The percentage on the Signal page, about 7% or less. Stocks that swing a lot get less.'],
+    ['Why does buying stop sometimes?', 'When the S&P 500 fund is below its 200-day average, the market is falling. Then the list only sells.'], ['Is this a trade signal?', 'No. Only Thailand is. The USA is shown for information.'], ['What if the market is closed?', CLOSED]],
+  au: [['When do I buy?', LIST_BUY('busy') + ' They must trade at least A$1 million a day.'], ['When do I sell?', 'At the monthly check, when a stock has left the top quarter of the list. Also on any day it closes 30% below its highest close.'], ['How much do I buy?', 'The percentage on the Signal page, about 7% or less. Stocks that swing a lot get less. An order must be at least A$500.'],
+    ['Does buying ever stop?', 'No. In tests a pause did not help in Australia.'], ['Is this a trade signal?', 'No. Only Thailand is. Australia is shown for information.'], ['What if the market is closed?', CLOSED]],
+  gold: [['When do I buy?', 'At the end of a month, if the price is higher than 12 months ago.'], ['When do I sell?', 'At the end of a month, if the price is lower than 12 months ago.'], ['How often does it change?', 'About 3 times in 2 years.'], ['Is it better than just holding?', 'No, holding earned more. The rule only made the big falls smaller.'], ['How much do I buy?', 'The rule doesn\'t say. Decide the amount before you buy.']],
+  btc: [['When do I buy?', 'When it closes 3% above its 200-day average (the average price of the last 200 days).'], ['When do I sell?', 'When it closes 3% below that average. In between, do nothing.'], ['Is it better than just holding?', 'Mostly in crash years. In 7 of the last 10 years holding did as well or better.'], ['How much do I buy?', 'The rule doesn\'t say. It has lost more than half before, so use only money you can lose.']],
+};
+// From 20,000 reshuffled 10-year runs of the backtest, slowed to 7% a year.
+const EXPECT = { th: 'Plan for about 7% a year, a fall of about 30% at some point, and a 1 in 4 chance of still being down after 5 years.' };
+const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18' };
+const TITLE = { signal: 'Signal', portfolio: 'Portfolio', backtest: 'Backtest', faq: 'FAQ' };
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
+
+// Three candles, the last one breaks above the dashed old high. Same drawing as icon.svg.
+const LOGO = '<svg class="logo" viewBox="0 0 47 47" fill="currentColor" aria-hidden="true"><rect x="1" y="11.5" width="7" height="5" rx="2.2"/><rect x="10.5" y="11.5" width="7" height="5" rx="2.2"/><rect x="20" y="11.5" width="7" height="5" rx="2.2"/><rect x="1" y="26" width="11" height="19" rx="3"/><rect x="16" y="21.5" width="11" height="19" rx="3"/><rect x="31" y="2" width="15" height="34" rx="3.6"/></svg>';
+
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+let D = null, R = null, N = null, L = null, failed = false, all = new Set(), pick = null, range = 1;
+// The address says where we are: #signal, #portfolio-us, #backtest-gold. So the phone's back swipe works.
+let page = 'signal', market = 'th';
+function where() {
+  const [p, m] = location.hash.slice(1).split('-'); all.clear();
+  page = PAGES.includes(p) ? p : 'signal'; if (MARKETS.includes(m)) market = m;
+}
+where();
+let done = new Set(); try { done = new Set(JSON.parse(store('bs_done') || '[]')); } catch { /* start empty */ }
+
+const wide = () => innerWidth >= 1000;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const n0 = (x) => Math.round(x).toLocaleString('en-US');
+const pct = (x, d = 0) => { const a = Math.abs(x).toFixed(d); return (+a === 0 ? '' : x > 0 ? '+' : '−') + (+a >= 1000 ? (+a).toLocaleString('en-US') : a) + '%'; };
+const tone = (x, d = 0) => { const t = pct(x, d); return `<span class="${t[0] === '+' ? 'up' : t[0] === '−' ? 'down' : 'muted'}">${t}</span>`; };
+const part = (x) => (x > 0 && x < 1 ? x.toFixed(1) : Math.round(x)) + '%';
+const price = (x) => x < 1 ? x.toFixed(3) : x >= 1000 ? n0(x) : x.toFixed(2);
+const day = (s, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(s + 'T00:00').toLocaleDateString('en-GB', o);
+const SHORTDAY = { day: 'numeric', month: 'short' };
+// Times come in UTC and are shown in the reader's own time: "today 18:10", "Sat 16 Jan, 06:20".
+function when(iso, from = false) {
+  if (!iso) return '';
+  const d = new Date(iso), at = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const on = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  return from ? `${on}, from ${at}` : days === 0 ? `today ${at}` : days === 1 ? `tomorrow ${at}` : `${on}, ${at}`;
+}
+const full = (x) => !x.nm || x.nm.toUpperCase() === x.t ? '' : esc(x.nm);   // PTT is just PTT
+const act = (a, small) => `<span class="act ${a.toLowerCase()}${small ? ' small' : ''}">${a}</span>`;
+const orders = (m) => [...(D[m].orders?.list || [])].sort((a, b) => (a.o === 'BUY') - (b.o === 'BUY'));
+const key = (m, o) => `${m}${o.from}${o.o}${o.t}`;
+const rank = (m, r) => r ? `Rank ${r}${D[m].listed ? ` of ${D[m].listed}` : ''}` : 'Left the list';
+const why = (m, o) => o.why === 'high' ? 'New 2-year high' : o.why === 'trail' ? `${Math.round(D[m].trail * 100)}% below its high` : rank(m, o.rank);
+const call = (a) => N?.markets?.[a];
+const owns = (a) => ['Buy', 'Hold'].includes(call(a)?.call);
+
+/* ── Charts ── */
+function chart(id, pts, h, o) {
+  if (pts.length < 2) return '<p class="muted" style="padding:14px 0">The chart starts after the next trading day.</p>';
+  const w = Math.min(o.w || 1000, wide() ? 520 : innerWidth - 70), t = (x) => o.log ? Math.log(x) : x, vals = pts.flatMap((p) => [p[1], p[2]]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), left = o.marks ? 42 : 1, foot = o.years ? 24 : 8;
+  const X = (i) => left + (w - left - 5) * i / (pts.length - 1), Y = (v) => 8 + (h - 8 - foot) * (t(hi) - t(v)) / ((t(hi) - t(lo)) || 1);
+  const path = (k) => 'M' + pts.map((p, i) => `${X(i).toFixed(1)} ${Y(p[k]).toFixed(1)}`).join('L');
+  const grid = (o.marks || []).filter((v) => v >= lo && v <= hi).map((v) => `<line x1="${left}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-width=".7"/><text x="0" y="${Y(v) + 4}" font-size="12" fill="var(--muted)">${o.label(v)}</text>`).join('');
+  const years = (o.years || []).map(([i, s]) => `<text x="${X(i)}" y="${h - 4}" font-size="12" text-anchor="middle" fill="var(--muted)">${s}</text>`).join('');
+  const end = pts.length - 1, dot = o.marks ? `<circle cx="${X(end)}" cy="${Y(pts[end][1])}" r="4" fill="var(--ink)"/>` : '';
+  return `<div class="chart" ${id ? `data-chart="${id}" data-left="${left}" data-w="${w}"` : ''}><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(o.alt)}">${grid}${years}<path d="${path(2)}" fill="none" stroke="var(--fund)" stroke-width="1.6" stroke-linejoin="round"/><path d="${path(1)}" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round"/>${dot}<line class="cur" y1="4" y2="${h - foot}" stroke="var(--muted)" visibility="hidden"/></svg>${id ? '<div class="tip glass"></div>' : ''}</div>`;
+}
+
+const legend = (a, b) => `<div class="leg"><span><i style="background:var(--ink)"></i>${a}</span><span><i style="background:var(--fund)"></i>${b}</span></div>`;
+
+// The rule in one picture. Shapes only, no real prices.
+const dot = (x, y, c, t, dx, dy, a = 'start') => `<circle cx="${x}" cy="${y}" r="7" fill="var(--${c})" stroke="var(--card)" stroke-width="2"/><text x="${x + dx}" y="${y + dy}" text-anchor="${a}" fill="var(--${c}-text)" font-weight="700">${t}</text>`;
+const lineOf = (d) => `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+const dash = (d, c) => `<path d="${d}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-dasharray="5 4"/>`;
+const ranks = (mid, rest) => `<text x="4" y="24" class="soft">Strongest</text><text x="356" y="24" text-anchor="end" class="soft">Weakest</text>
+  <rect x="4" y="38" width="60" height="44" rx="10" fill="var(--buy)"/><rect x="67" y="38" width="86" height="44" rx="10" fill="var(--hold)"/><rect x="156" y="38" width="200" height="44" rx="10" fill="var(--sell)"/>
+  <g fill="#fff" font-weight="700" text-anchor="middle"><text x="34" y="65">Buy</text><text x="110" y="65">Keep</text><text x="256" y="65">Sell</text></g>
+  <g class="soft"><text x="34" y="104" text-anchor="middle">1 to 15</text><text x="110" y="104" text-anchor="middle">${mid}</text><text x="256" y="104" text-anchor="middle">${rest}</text></g><text x="180" y="146" text-anchor="middle" class="soft">Checked once a month</text>`;
+const DRAW = {
+  th: `${dash('M8 72H132', 'muted')}<text x="8" y="62" class="soft">2-year high</text>${lineOf('M8 118L30 88L52 112L76 80L98 106L120 90L138 62L164 74L188 40L210 54L238 20L262 44L280 36L300 83L316 100')}${dash('M138 118H188V98H238V82H352', 'sell')}${dot(138, 62, 'buy', 'Buy', -6, -14, 'end')}${dot(300, 83, 'sell', 'Sell', 14, -8)}<text x="138" y="140" fill="var(--sell-text)">15% below the highest price</text>
+    <g class="soft"><text x="8" y="176">1. New high</text><text x="138" y="176">2. Let it run</text><text x="352" y="176" text-anchor="end">3. Falls 15%</text></g>`,
+  us: ranks('to 125', '126 to 500'), au: ranks('top quarter', 'the rest'),
+  gold: `${lineOf('M8 120L40 104L72 112L104 84L140 92L176 56L212 66L250 34L284 72L318 96L348 116')}${dash('M40 104H212', 'buy')}${dash('M176 56H318', 'sell')}<circle cx="40" cy="104" r="4" fill="var(--muted)"/><circle cx="176" cy="56" r="4" fill="var(--muted)"/>${dot(212, 66, 'buy', 'Buy', 0, -16, 'middle')}${dot(318, 96, 'sell', 'Sell', 12, -12)}<text x="40" y="142" class="soft">12 months ago</text><text x="180" y="176" text-anchor="middle" class="soft">Higher than 12 months ago: buy. Lower: sell.</text>`,
+  btc: `${lineOf('M8 112L36 118L64 104L92 112L124 72L152 80L184 34L212 48L240 30L268 72L292 98L320 112L350 104')}<path d="M8 96C90 100 130 86 190 74S300 66 350 80" fill="none" stroke="var(--fund)" stroke-width="2.4"/>${dot(118, 79, 'buy', 'Buy', -12, -8, 'end')}${dot(276, 80, 'sell', 'Sell', 12, -6)}<text x="180" y="148" text-anchor="middle" class="soft">Grey line: 200-day average</text><text x="180" y="172" text-anchor="middle" class="soft">3% above the average: buy. 3% below: sell.</text>`,
+};
+
+/* ── Shared pieces ── */
+const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
+const head = () => `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${page === 'signal' ? '' : `<div class="wide-only end">${seg()}</div>`}</header>`;
+const sec = (title, right, body) => `<section class="sec"><div class="row"><h2>${title}</h2>${right ? `<span class="end">${right}</span>` : ''}</div>${body}</section>`;
+const list = (rows) => `<div class="card list">${rows}</div>`;
+const more = (id, n) => `<button class="more" data-all="${id}">Show ${n} more</button>`;
+const few = (id, rows, n = 5) => all.has(id) || rows.length <= n + 1 ? rows.join('') : rows.slice(0, n).join('') + more(id, rows.length - n);
+const same = (m, t) => wide() && pick && pick.m === m && pick.t === t ? ' sel' : '';
+const open = (m, t) => `data-open="${m}" data-t="${esc(t)}"`;
+const late = (x) => `<div class="note" role="alert"><b>Prices are late. Don't trade yet.</b>${x.next ? `Next try ${when(x.next)}.` : 'It tries again by itself.'}</div>`;
+const facts = (rows) => `<dl class="card pad facts">${rows.filter(Boolean).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+const NEWSDOWN = '<p class="card pad muted">Could not load. Open the page again in a minute.</p>';
+
+/* ── Pages ── */
+function orderRow(m, o) {
+  const k = key(m, o), buy = o.o === 'BUY';
+  return `<div class="item${same(m, o.t)}"><button class="pick" ${open(m, o.t)}>${act(buy ? 'Buy' : 'Sell')}<span class="grow"><b>${esc(o.t)}</b><span class="muted s cut">${why(m, o)}</span></span><span class="end"><b>${buy ? part(o.pct) : 'All'}</b><span class="muted s">${buy ? 'of account' : 'you own'}</span></span></button><label class="done"><input class="tick" type="checkbox" data-done="${esc(k)}" ${done.has(k) ? 'checked' : ''} aria-label="Done: ${buy ? 'buy' : 'sell'} ${esc(o.t)}"><span>Done</span></label></div>`;
+}
+function stockSection(m) {
+  const d = D[m], rows = orders(m), info = d.info ? ' <span class="info">info only</span>' : '';
+  const body = d.late ? late(d) : rows.length ? list(few(m, rows.map((o) => orderRow(m, o)))) : list(`<div class="item quiet"><span class="grow">No orders</span><span class="muted s end">Next check ${when(d.next)}</span></div>`);
+  const pause = d.started && !d.buying ? `<p class="muted s hint">No buys now: the ${esc(d.fund)} is below its 200-day average.</p>` : '';
+  const daily = d.monthly && d.trail && d.hold?.length && !rows.length ? `<p class="muted s hint">A stock that falls ${Math.round(d.trail * 100)}% from its high can be sold any day.</p>` : '';
+  return sec(NAME[m] + info, rows.length && !d.late ? `<span class="muted s">${when(d.orders.opens, true)}</span>` : '', body + pause + daily);
+}
+const callRow = (a) => {
+  const x = call(a);
+  if (!x.started) return `<div class="item quiet"><span class="grow">${NAME[a]}</span><span class="muted s end">First call ${when(x.next)}</span></div>`;
+  return `<button class="item${same(a, a)}" ${open(a, a)}>${act(x.call)}<span class="grow"><b>${NAME[a]}</b><span class="muted s">${x.late ? `Prices are late. Next try ${when(x.next)}` : esc(x.level)}</span></span></button>`;
+};
+const newsSection = () => sec('Gold and Bitcoin <span class="info">info only</span>', '', !N ? '<div class="loading"></div>' : N.failed ? NEWSDOWN : list(SOLO.map(callRow).join('')) + `<p class="muted s hint">Next check ${when(call('btc').next)}</p>`);
+
+const shade = (i, n) => `color-mix(in srgb, var(--ink) ${Math.round(88 - 62 * i / Math.max(n - 1, 1))}%, var(--card))`;
+function portfolio() {
+  const m = market;
+  if (SOLO.includes(m)) {
+    const x = call(m);
+    if (!N) return '<div class="loading"></div>'; if (N.failed) return NEWSDOWN;
+    if (!x.started) return `<section><div class="big">Not started</div><p class="muted">First call ${when(x.next)}</p></section>`;
+    const row = (name, share, sel, attr) => `<${attr ? 'button' : 'div'} class="item hold${sel}" ${attr}><i class="sw" style="background:${name === 'Cash' ? 'var(--fill)' : shade(0, 1)}"></i><span class="grow"><b>${name}</b>${attr ? act(x.call, 1) : ''}</span><span class="w">${share}%</span></${attr ? 'button' : 'div'}>`;
+    return `<section><div class="big">${tone(x.follow, 1)}</div><p class="muted">since ${day(x.start)} · buy and keep ${pct(x.hold, 1)}</p></section><section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span></div>${list(row(NAME[m], owns(m) ? 100 : 0, same(m, m), open(m, m)) + row('Cash', owns(m) ? 0 : 100, '', ''))}</section>`;
+  }
+  const d = D[m], note = d.late ? late(d) : '';
+  const strongest = d.top?.length ? sec(d.monthly ? '15 strongest now' : 'Close to a 2-year high', d.monthly && d.top_at ? `<span class="muted s">${day(d.top_at, SHORTDAY)}</span>` : '', list(few('top' + m, d.top.map((x, i) => `<button class="item hold${same(m, x.t)}" ${open(m, x.t)}><span class="num">${i + 1}</span><span class="grow"><b>${esc(x.t)}</b><span class="muted s cut">${full(x)}</span></span></button>`)))) : '';
+  if (!d.started) return note + `<section><div class="big">Not started</div><p class="muted">First check ${when(d.next)}</p></section>`;
+  const gone = d.curve.at(-1), rows = [...d.hold].sort((a, b) => b.pct - a.pct);
+  return note + `<section><div class="big">${tone(gone[1], 1)}</div><p class="muted">since ${day(d.start)} · market ${pct(gone[2], 1)}</p></section>
+    ${rows.length ? `<div class="alloc" role="img" aria-label="Share of each stock">${rows.map((h, i) => `<i style="flex:${h.pct};background:${shade(i, rows.length)}"></i>`).join('')}${d.cash > 0 ? `<i style="flex:${d.cash};background:var(--fill)"></i>` : ''}</div>` : ''}
+    <section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span><span class="g">Profit</span></div>
+    ${list(rows.map((h, i) => `<button class="item hold${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}</span><span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}
+    ${rows.length ? '' : `<p class="muted s hint">No stocks yet. Next check ${when(d.next)}</p>`}</section>${rows.length ? '' : strongest}`;
+}
+const AFTER = [['3m', '3 months'], ['1m', '1 month'], ['1w', '1 week']];
+function record(m) {
+  if (L?.of !== m) return '<div class="loading"></div>'; if (L.failed) return NEWSDOWN;
+  const mine = L.calls.filter((c) => c.market === m), sold = D[m]?.trades || [];
+  if (!mine.length && !sold.length) return '<p class="card pad muted">No calls yet. Every Buy and Sell is saved here, then checked after 1 week, 1 month and 3 months.</p>';
+  const right = L.score.filter((x) => x.market === m && x['1m']?.finished >= 10).map((x) => `${x['1m'].right_percent}% of ${n0(x['1m'].finished)} ${x.call === 'BUY' ? 'buys' : 'sells'} were right after 1 month`).join(', ');
+  return (mine.length ? list(few('calls', mine.map((c) => { const k = AFTER.find(([k]) => typeof c.after[k] === 'number'); return `<div class="item">${act(c.call === 'BUY' ? 'Buy' : 'Sell')}<span class="grow"><b class="cut">${esc(SOLO.includes(m) ? c.name : c.ticker)}</b><span class="muted s cut">${day(c.day)}, at ${CUR[m]}${price(c.price)}</span></span><span class="end">${k ? `<b>${tone(c.after[k[0]], 1)}</b><span class="muted s">after ${k[1]}</span>` : '<span class="muted s">Too early</span>'}</span></div>`; }))) : '') + `<p class="muted s hint">${right ? right + '. ' : ''}The change is the price move, so a good Sell shows a fall.</p>`
+    + (sold.length ? `<div class="card pad"><table><thead><tr><th>Sold</th><th>Bought</th><th>Sold on</th><th>Result</th></tr></thead><tbody>${sold.map((t) => `<tr><td>${esc(t.t)}</td><td>${day(t.b, SHORTDAY)}</td><td>${day(t.s, SHORTDAY)}</td><td>${tone(t.g)}</td></tr>`).join('')}</tbody></table></div>` : '');
+}
+function backtest() {
+  const m = market, solo = SOLO.includes(m), word = solo ? 'Buy and keep' : 'Market';
+  if (!R) return '<div class="loading"></div><div class="loading"></div>';
+  const d = R[m], years = [2018, 2020, 2022, 2024, 2026].map((y) => [d.ten.findIndex((p) => p[0] >= `${y}-01-01`), y]), now = d.ten.at(-1), test = solo && call(m)?.test;
+  const wait = (k) => { let hi = 0, at, most = 0; for (const p of d.ten) { if (p[k] >= hi) { hi = p[k]; at = p[0]; } most = Math.max(most, new Date(p[0]) - new Date(at)); } return (most / 31557600000).toFixed(1); };
+  const grew = (x) => x >= 10 ? Math.round(x) : x.toFixed(1);
+  return `<div class="half"><div class="stack"><section><div class="big">${pct(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : ''}</section>
+    <section class="card pad">${chart('ten', d.ten, 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
+    ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${pct(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${pct(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]])}</div>
+    <div class="stack"><div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td>${pct(y[1])}</td><td>${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
+    ${sec('Real calls since launch', '', record(m))}</div></div>`;
+}
+function faq() {
+  const m = market, sure = `<ul class="checks">${SURE[m][2].map(([ok, t]) => `<li><b role="img" aria-label="${ok ? 'Passed' : 'Weak point'}" class="${ok ? 'up' : 'down'}">${ok ? '✓' : '✕'}</b><span>${t}</span></li>`).join('')}</ul>`;
+  const rows = [...ASK[m], ['How sure are we?', `<p><b>${SURE[m][0]}</b></p>${sure}`, 'sure'], ['Can I lose money?', `Yes. ${EXPECT[m] || 'Expect less than the backtest in real life.'}`]];
+  return `<div class="half"><div class="card pad draw"><svg viewBox="0 0 360 186" role="img" aria-label="How the ${NAME[m]} rule works">${DRAW[m]}</svg></div><div class="card list">${rows.map(([q, a, id], i) => `<details class="qa" ${id ? `id="${id}"` : ''} ${i ? '' : 'open'}><summary>${q}</summary><div class="muted">${a}</div></details>`).join('')}</div></div>
+    <p class="muted s hint"><a href="/?tab=chart">Charts and older lists</a></p>`;
+}
+
+/* ── One stock: the same facts next to the chart on a computer and in a sheet on a phone ── */
+function detail(m, t) {
+  if (SOLO.includes(m)) {
+    const x = call(m); if (!x?.started) return null;
+    const c = CUR[m];
+    return { m, t, nm: '', name: NAME[m], act: x.call, now: x.price, big: tone(x.this_year, 1), small: 'price this year', facts: [['Price now', c + n0(x.price)], m === 'gold' ? ['Price a year ago', c + n0(x.year_ago)] : ['200-day average', c + n0(x.average)], [owns(m) ? 'Sell below' : 'Buy above', esc(x.level.replace(/^\w+ \w+ /, ''))], ['Next check', when(x.next)]] };
+  }
+  const d = D[m], h = d.hold?.find((x) => x.t === t), o = orders(m).find((x) => x.t === t), c = CUR[m], top = d.top?.find((x) => x.t === t);
+  if (!h && !o && !top) return null;
+  if (h) return { m, t, nm: h.nm, name: t, h, act: h.selling ? 'Sell' : 'Hold', now: h.now, big: tone(h.g), small: 'since bought', line: h.line, hi: h.hi,
+    facts: [...(h.selling && o ? [['Why', why(m, o)], ['Order', when(d.orders.opens, true)]] : []), ['Bought', `${c}${price(h.px)} <span class="muted">${day(h.d, SHORTDAY)}</span>`], ['Last close', c + price(h.now)], h.line ? ['Sell below', c + price(h.line)] : ['Rank', h.rank ? `${h.rank}, sells past ${d.limit}` : 'New'], ['Part of account', part(h.pct)], h.quiet && ['Warning', 'No trades for weeks. Check the news.']] };
+  if (o) return { m, t, nm: o.nm, name: t, o, act: o.o === 'BUY' ? 'Buy' : 'Sell', now: o.px, big: o.o === 'BUY' ? part(o.pct) : 'All', small: o.o === 'BUY' ? 'of your account' : 'you own',
+    facts: [['Why', why(m, o)], ['Last close', c + price(o.px)], o.o === 'BUY' && d.trail && ['Sell below', `${c}${price(o.px * (1 - d.trail))} <span class="muted">moves up with it</span>`], ['Order', when(d.orders.opens, true)]] };
+  return { m, t, nm: top.nm, name: t, act: 'Wait', now: top.now, big: d.monthly ? `Rank ${top.rank}` : c + price(top.now), small: d.monthly ? 'on the list' : 'last close', high: top.high, facts: [top.high && ['2-year high', c + price(top.high)], ['Next check', when(d.next)]] };
+}
+const meter = (x) => { if (!x.line || x.hi <= x.line) return ''; const at = Math.max(0, Math.min(100, 100 * (x.now - x.line) / (x.hi - x.line))); return `<div class="meter"><i style="left:${at}%"></i></div><div class="row s ends"><b class="down">Sell below ${CUR[x.m]}${price(x.line)}</b><span class="muted end">High ${CUR[x.m]}${price(x.hi)}</span></div>`; };
+function openSheet() {
+  const x = detail(pick.m, pick.t); if (!x) return;
+  $('#sheet').innerHTML = `<div class="grab"><div class="row"><div class="grow"><h2 id="sheet-title" class="cut">${esc(x.name)}</h2><p class="muted s cut">${full(x)}</p></div>${act(x.act)}<button class="x" data-close aria-label="Close">${icon('cross')}</button></div></div><div class="big">${x.big}<small> ${x.small}</small></div>${meter(x)}${facts(x.facts)}`;
+  if (!$('#sheet').open) $('#sheet').showModal();
+}
+function panel() {
+  const x = pick && detail(pick.m, pick.t); if (!x) return '';
+  return `<section class="card pad panel" aria-label="${esc(x.name)}"><div class="row top"><div class="grow"><div class="row names"><h2 class="cut">${esc(x.name)}</h2><span class="muted cut">${full(x)}</span>${act(x.act)}</div><p class="now">${x.now ? `<b>${CUR[x.m]}${price(x.now)}</b> ` : ''}<span>${x.big} <span class="muted">${x.small}</span></span></p></div><div class="per" role="group" aria-label="Period">${[[.25, '3M'], [1, '1Y'], [2, '2Y']].map(([v, n]) => `<button data-range="${v}" ${v === range ? 'aria-current="true"' : ''}>${n}</button>`).join('')}</div></div><div id="plot"></div><dl class="fx">${x.facts.filter(Boolean).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>`;
+}
+// What the page opens with: the first order, else the largest holding, else gold.
+function first() {
+  if (page === 'portfolio') { const h = STOCKS.includes(market) ? [...(D[market].hold || [])].sort((a, b) => b.pct - a.pct)[0] || D[market].top?.[0] : { t: market }; return h ? { m: market, t: h.t } : null; }
+  for (const m of STOCKS) if (orders(m).length) return { m, t: orders(m)[0].t };
+  const h = [...(D.th.hold || [])].sort((a, b) => b.pct - a.pct)[0]; return h ? { m: 'th', t: h.t } : { m: 'gold', t: 'gold' };
+}
+
+/* ── The price chart (computer only): TradingView's own small library, loaded when it is first needed ── */
+let library = null, plot = null, drawn = '';
+const bars = {};
+const loadLibrary = () => library ||= new Promise((yes, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'; s.integrity = 'sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA'; s.crossOrigin = 'anonymous'; s.onload = yes; s.onerror = () => { library = null; no(new Error('chart')); }; document.head.append(s); });
+async function drawPlot() {
+  if (plot) { plot.remove(); plot = null; }
+  const x = pick && detail(pick.m, pick.t), id = x && `${x.m}/${x.t}/${D[x.m]?.as_of || call(x.m)?.day}`; if (!x || !$('#plot')) return;
+  drawn = id; $('#plot').innerHTML = '<div class="loading"></div>';
+  try {
+    const [r] = await Promise.all([bars[id] || fetch(`/api/market-chart/${x.m}/${encodeURIComponent(x.t)}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }), loadLibrary()]);
+    if (drawn !== id || !$('#plot')) return;
+    if (r.candles.length < 2) throw new Error('empty');
+    bars[id] = r; paint(x, r.candles);
+  } catch { if (drawn === id && $('#plot')) $('#plot').innerHTML = '<p class="muted gap">The chart could not load. <button class="link" data-redraw>Try again</button></p>'; }
+}
+function paint(x, days) {
+  const last = x.now || days.at(-1)[4], box = $('#plot'), LW = window.LightweightCharts, css = getComputedStyle(document.documentElement), c = (n) => css.getPropertyValue('--' + n).trim(), small = last < 1;
+  box.innerHTML = ''; if (plot) plot.remove();
+  plot = LW.createChart(box, { autoSize: true, layout: { background: { color: 'transparent' }, textColor: c('muted'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 12 }, grid: { vertLines: { visible: false }, horzLines: { color: c('sep') } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: .12, bottom: .08 } }, timeScale: { borderVisible: false, rightOffset: 4 }, handleScroll: { mouseWheel: false }, handleScale: { mouseWheel: false }, localization: { locale: 'en-GB' } });
+  const format = { type: 'price', precision: small ? 3 : last >= 1000 ? 0 : 2, minMove: small ? .001 : last >= 1000 ? 1 : .01 };
+  const main = plot.addCandlestickSeries({ upColor: c('cup'), downColor: c('cdown'), wickUpColor: c('cup'), wickDownColor: c('cdown'), borderVisible: false, priceFormat: format, priceLineVisible: false });
+  main.setData(days.map(([time, open, high, low, close]) => ({ time, open, high, low, close })));
+  const add = (data, color, title, o = {}) => plot.addLineSeries({ color, lineWidth: 2, title, priceFormat: format, priceLineVisible: false, crosshairMarkerVisible: false, ...o }).setData(data);
+  const level = (p, color, title) => main.createPriceLine({ price: p, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title });
+  const close = days.map((d) => d[4]), marks = [];
+  if (x.h) {
+    const at = days.find((d) => d[0] >= x.h.d);
+    if (at) marks.push({ time: at[0], position: 'belowBar', shape: 'arrowUp', color: c('buy-text'), text: `Bought ${price(x.h.px)}` });
+    if (x.line) {        // the sell line only moves up, 15% or 30% below the highest close so far
+      let hi = x.h.px; const keep = x.line / x.hi, path = days.filter((d) => d[0] >= x.h.d).map((d) => { hi = Math.max(hi, d[4]); return { time: d[0], value: Math.min(hi * keep, x.line) }; });
+      if (path.length) { path.at(-1).value = x.line; add(path, c('sell-text'), 'Sell below', { lineType: 1 }); }
+    }
+  }
+  const told = x.m in D && D[x.m].orders?.date, i = told ? Math.max(1, days.findLastIndex((d) => d[0] <= told)) : days.length - 1;   // the day the order was decided
+  if (x.o?.o === 'BUY') {
+    if (x.o.why === 'high') level(Math.max(...close.slice(Math.max(0, i - 500), i)), c('ink'), '2-year high');
+    marks.push({ time: days[i][0], position: 'aboveBar', shape: 'arrowDown', color: c('buy-text'), text: 'Buy' });
+  }
+  if (x.act === 'Sell' && x.m !== 'gold' && x.m !== 'btc') marks.push({ time: days[i][0], position: 'aboveBar', shape: 'arrowDown', color: c('sell-text'), text: 'Sell' });
+  if (x.high) level(x.high, c('ink'), '2-year high');
+  if (x.m === 'gold') level(call('gold').month_end, c('ink'), owns('gold') ? 'Sell below' : 'Buy above');
+  if (['us', 'au', 'btc'].includes(x.m) && days.length > 200) { let sum = 0; const avg = []; close.forEach((v, i) => { sum += v - (i >= 200 ? close[i - 200] : 0); if (i >= 199) avg.push({ time: days[i][0], value: sum / 200 }); }); add(avg, c('fund'), '200-day average'); }
+  main.setMarkers(marks.sort((a, b) => a.time < b.time ? -1 : 1));
+  zoom(days);
+}
+function zoom(days) {
+  const last = days.at(-1)[0], d = new Date(last + 'T00:00Z'); d.setUTCDate(d.getUTCDate() - Math.round(range * 365));
+  const start = days.findIndex((x) => x[0] >= d.toISOString().slice(0, 10)), h = detail(pick.m, pick.t)?.h, at = h ? days.findIndex((x) => x[0] >= h.d) : -1;
+  const i = at >= start ? Math.max(0, Math.min(start, at - 40)) : start;   // room for the word Bought
+  plot.timeScale().setVisibleLogicalRange({ from: Math.max(0, i), to: days.length + 3 });
+}
+
+/* ── Drawing ── */
+function body() {
+  if (failed && !D) return '<div class="note" role="alert"><b>The page could not load.</b>Check your connection and try again.</div><button class="wide" data-retry>Try again</button>';
+  if (!D) return '<div class="loading"></div><div class="loading"></div>';
+  if (page === 'backtest') return backtest();
+  if (page === 'faq') return faq();
+  if (!pick || !detail(pick.m, pick.t) || (page === 'portfolio' && pick.m !== market)) pick = first();
+  const quiet = page === 'signal' && [D.th.started && !D.th.discord && 'the Thai orders', N && !N.failed && !N.discord && 'the news'].filter(Boolean);
+  const left = page === 'portfolio' ? portfolio() : STOCKS.map(stockSection).join('') + newsSection() + (quiet.length ? `<p class="muted s hint">Discord is not connected for ${quiet.join(' and ')}.</p>` : '');
+  return `<div class="two"><div class="stack">${left}</div>${wide() ? panel() : ''}</div>`;
+}
+function draw(fresh) {
+  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
+  const tabs = PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
+  $('#side').innerHTML = `<div class="brand">${LOGO}Breakout Signal</div><nav aria-label="Main">${tabs}</nav>`;
+  const dock = $('#dock');   // built once, so the pills slide
+  if (!dock.firstChild) dock.innerHTML = `${seg().replace('class="seg"', 'class="seg glass"')}<div class="tabs">${tabs}</div>`;
+  const [pill, bar] = dock.children; pill.hidden = page === 'signal' || !D;
+  pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.style.setProperty('--i', PAGES.indexOf(page));
+  dock.querySelectorAll('button').forEach((b) => (b.dataset.page || b.dataset.market) === (b.dataset.page ? page : market) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const app = $('#app'); app.className = page === 'signal' ? '' : 'pill';
+  app.innerHTML = head() + body();
+  if ($('#plot')) drawPlot(); else if (plot) { plot.remove(); plot = null; }
+  const to = back && $(back) || fresh && $('main h1'); if (to) { if (to.matches('h1')) to.tabIndex = -1; to.focus({ preventScroll: true }); }
+  if (fresh) { scrollTo(0, 0); app.scrollTop = 0; }
+}
+function go(p, m = market) { const to = p === 'signal' ? p : `${p}-${m}`; if (location.hash !== '#' + to) location.hash = to; else draw(true); }
+addEventListener('hashchange', () => { where(); if ($('#sheet').open) $('#sheet').close(); draw(true); loadLog(); });
+
+/* ── Events ── */
+addEventListener('click', (e) => {
+  if (e.target === $('#sheet')) return $('#sheet').close();
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.page) go(d.page);
+  else if (d.market) go(page, d.market);
+  else if (d.open) { pick = { m: d.open, t: d.t }; if (wide()) draw(); else openSheet(); }
+  else if (d.range) { range = +d.range; document.querySelectorAll('[data-range]').forEach((x) => +x.dataset.range === range ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (plot && bars[drawn]) zoom(bars[drawn].candles); }
+  else if (d.all) { all.add(d.all); draw(); }
+  else if ('sure' in d) { go('faq'); setTimeout(() => { const q = $('#sure'); if (q) { q.open = true; q.scrollIntoView({ block: 'center' }); } }, 60); }
+  else if ('close' in d) $('#sheet').close();
+  else if ('redraw' in d) drawPlot();
+  else if ('retry' in d) { failed = false; draw(); load(); }
+});
+addEventListener('change', (e) => { const k = e.target.dataset?.done; if (!k) return; e.target.checked ? done.add(k) : done.delete(k); store('bs_done', JSON.stringify([...done].slice(-200))); });
+let from = null; const sheet = $('#sheet');   // pull the top of the sheet down to close it
+sheet.addEventListener('pointerdown', (e) => { if (e.target.closest('.grab') && !e.target.closest('button')) { from = e.clientY; sheet.setPointerCapture(e.pointerId); } });
+sheet.addEventListener('pointermove', (e) => { if (from !== null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`; });
+for (const ev of ['pointerup', 'pointercancel']) sheet.addEventListener(ev, (e) => { if (from === null) return; const far = ev === 'pointerup' && e.clientY - from > 100; from = null; sheet.style.transform = ''; if (far) sheet.close(); });
+for (const ev of ['pointermove', 'pointerdown', 'pointerleave']) addEventListener(ev, (e) => {
+  const c = e.target.closest?.('[data-chart]');
+  document.querySelectorAll('.tip').forEach((t) => { t.style.visibility = 'hidden'; }); document.querySelectorAll('.cur').forEach((t) => t.setAttribute('visibility', 'hidden'));
+  if (!c) return;
+  const p = R[market].ten, w = +c.dataset.w, left = +c.dataset.left, box = c.querySelector('svg').getBoundingClientRect();
+  const i = Math.max(0, Math.min(p.length - 1, Math.round(((e.clientX - box.left) / box.width * w - left) / (w - left - 5) * (p.length - 1)))), x = left + (w - left - 5) * i / (p.length - 1), cur = c.querySelector('.cur'), tip = c.querySelector('.tip'), f = (v) => v.toFixed(2) + '×';
+  cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
+  tip.textContent = `${day(p[i][0])}: ${f(p[i][1])}, ${SOLO.includes(market) ? 'buy and keep' : 'market'} ${f(p[i][2])}`; tip.style.visibility = 'visible'; tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, x / w * box.width - tip.offsetWidth / 2)) + 'px';
+}, true);
+let size = innerWidth; addEventListener('resize', () => { if (innerWidth !== size) { size = innerWidth; if (wide() && sheet.open) sheet.close(); draw(); } });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (plot) drawPlot(); });
+
+async function get(url) { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return await r.json(); } catch { return { failed: true }; } }
+let missed = false;
+sheet.addEventListener('close', () => { if (missed) redraw(); });   // data that came while a stock was open
+const redraw = () => { missed = sheet.open; if (D && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); };   // the FAQ needs no data, and a redraw would close its answers
+async function load() { const got = await get('/api/markets'); failed = !!got.failed; if (failed && D) return; if (failed) return draw(); D = got; redraw(); }
+// The rest comes on its own, so a problem there never hides the Thai orders.
+async function loadNews() { const got = await get('/api/news'); if (!got.failed || !N) N = got; redraw(); }
+async function loadLog() {        // one market at a time, so rare gold calls are never pushed out by many stock orders
+  if (page !== 'backtest') return; const m = market, got = await get(`/api/signal-log?market=${m}&limit=500`);
+  if (m !== market) return; if (!got.failed || L?.of !== m) L = { ...got, of: m }; if (page === 'backtest') redraw();
+}
+async function loadResults() { const got = await get('/static/markets-results.json'); if (got.failed) return void setTimeout(loadResults, 5000); R = got; if (page === 'backtest') redraw(); }
+draw(); load(); loadNews(); loadLog(); loadResults();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { load(); loadNews(); } });

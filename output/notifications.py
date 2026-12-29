@@ -65,6 +65,11 @@ def get_chart_url() -> str:
     return 'https://breakout-signal.up.railway.app/'
 
 
+def _breakout_url() -> str:
+    """The breakout page. The home page is the three markets."""
+    return f'{get_chart_url()}?tab=chart'
+
+
 # ── Low-level HTTP ────────────────────────────────────────────────────────────
 def _post_discord(url: str, payload: dict) -> bool:
     """POST to Discord webhook. payload = {'embeds': [...]} or {'content': ...}"""
@@ -294,7 +299,7 @@ def _build_intraday_embed(signals: list, time_str: str, cfg: dict) -> dict:
         groups.setdefault(f"⚪ Watch · {s.get('reason', '—')}", []).append(s)
     desc = '\n\n'.join(f'**{head}**\n' + '\n\n'.join(_intraday_block(s, cfg) for s in sigs)
                        for head, sigs in groups.items())
-    desc += f'\n\n\U0001f517 [View dashboard]({get_chart_url()})'
+    desc += f'\n\n\U0001f517 [View dashboard]({_breakout_url()})'
 
     return {
         'color':  DISCORD_COLOR_INTRADAY,
@@ -362,7 +367,7 @@ def _build_eod_embed(signals: list, cfg: dict, date_str: str, intraday_recap=Non
 
     header    = '`TICKER  ` `  LEVEL` `  PRICE` `TYPE       ` `CRIT  ` `RVOL ` `RSM` `STR `'
     sep       = '\u2500' * 60
-    chart_url = get_chart_url()
+    chart_url = _breakout_url()
     desc      = header + '\n' + sep + '\n' + '\n'.join(lines)
 
     if intraday_recap:
@@ -495,7 +500,7 @@ def _build_line_trade_open(event: dict, cfg: dict) -> dict:
             'header': _lheader('▶ Trade opened', f'{stamp} · Simulated', '#5865F2'),
             'body':   {'type': 'box', 'layout': 'vertical', 'spacing': 'xs',
                        'paddingAll': '12px', 'contents': body_contents},
-            'footer': _lbtn('View chart', get_chart_url()),
+            'footer': _lbtn('View chart', _breakout_url()),
             'styles': {'footer': {'separator': True}},
         },
     }
@@ -562,7 +567,7 @@ def _build_line_trade_close(event: dict) -> dict:
             'header': _lheader(title, stamp, header_col),
             'body':   {'type': 'box', 'layout': 'vertical', 'spacing': 'xs',
                        'paddingAll': '12px', 'contents': body_contents},
-            'footer': _lbtn('View position', get_chart_url()),
+            'footer': _lbtn('View position', _breakout_url()),
             'styles': {'footer': {'separator': True}},
         },
     }
@@ -657,7 +662,7 @@ def _build_line_portfolio(summary: dict, date_label: str) -> dict:
             'header': _lheader('◑ Portfolio snapshot', date_label, '#e67700'),
             'body':   {'type': 'box', 'layout': 'vertical', 'spacing': 'xs',
                        'paddingAll': '12px', 'contents': body_contents},
-            'footer': _lbtn('View dashboard', get_chart_url()),
+            'footer': _lbtn('View dashboard', _breakout_url()),
             'styles': {'footer': {'separator': True}},
         },
     }
@@ -716,7 +721,7 @@ def _build_line_history(closed_trades: list) -> dict:
                                'Closed positions', '#555555'),
             'body':   {'type': 'box', 'layout': 'vertical', 'spacing': 'xs',
                        'paddingAll': '12px', 'contents': body_contents},
-            'footer': _lbtn('View dashboard', get_chart_url()),
+            'footer': _lbtn('View dashboard', _breakout_url()),
             'styles': {'footer': {'separator': True}},
         },
     }
@@ -763,7 +768,7 @@ def send_eod_alert(today_signals: list, pending_list: list, results: list,
             'author': {'name': f'◑ End-of-day scan · {date_fmt}'},
             'title':  'No breakouts today',
             'description': f'{len(pending_list)} stocks on watchlist for tomorrow.' + market_line,
-            'footer': {'text': f'EOD scanner · {get_chart_url()}'},
+            'footer': {'text': f'EOD scanner · {_breakout_url()}'},
         }
         ok = _send_discord(f'EOD {date_fmt}', embed)
         print(f'  {"Discord sent" if ok else "Discord failed"} — no signals')
@@ -773,7 +778,7 @@ def send_eod_alert(today_signals: list, pending_list: list, results: list,
     embed['description'] += market_line
     # Add watchlist count to footer
     embed['footer']['text'] = (
-        f'EOD scanner · {len(pending_list)} on watchlist · {get_chart_url()}'
+        f'EOD scanner · {len(pending_list)} on watchlist · {_breakout_url()}'
     )
     ok = _send_discord(f'EOD {date_fmt}', embed)
     print(f'  {"Discord sent" if ok else "Discord failed"} — {len(today_signals)} breakouts')
@@ -798,7 +803,7 @@ def send_paper_exits(events: list, now) -> bool:
         'color':  DISCORD_COLOR_FAKEOUT,
         'author': {'name': f"▼ Paper sells · {now.strftime('%Y-%m-%d %H:%M')} BKK"},
         'title':  'SELL — paper trades closed / trimmed at the close',
-        'description': '\n'.join(lines) + f'\n\n\U0001f517 [View portfolio]({get_chart_url()})',
+        'description': '\n'.join(lines) + f'\n\n\U0001f517 [View portfolio]({_breakout_url()})',
         'footer': {'text': 'Rules: stop 2×ATR · TP1 +2 ATR · TP2 +4 ATR · exit on close < SMA50'},
     }
     ok = _send_discord(f"PAPER SELL {now.strftime('%H:%M')}", embed)
