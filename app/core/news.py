@@ -197,9 +197,10 @@ def build_embeds(state: dict, weekly: bool) -> list[dict]:
                'description': f"{reason(a, x[a])}\n{'You choose the amount.' if x[a]['on'] else 'Sell all you own.'}", 'color': 0x23a55a if x[a]['on'] else 0xf23f43}
               for a in state['waiting'] if a in x]
     if weekly:
-        dot = {'Buy': '🟢', 'Hold': '🔵', 'Wait': '⚪', 'Sell': '🔴'}
+        says = {'Buy': ('🟢', 'Buy'), 'Sell': ('🔴', 'Sell')}      # Hold and Wait are both: nothing to do today
+        quiet = ('⚪', 'no orders')
         lines = [f"{ASSETS[a]['flag']} **{ASSETS[a]['name']}** · {_pct(x[a]['this_year'])} this year{strongest(a)}" if ASSETS[a]['rule'] == 'keep' else
-                 f"{dot[call(x[a])]} **{ASSETS[a]['name']}: {call(x[a])}** · {_pct(x[a]['this_year'])} this year\n{level(a, x[a])}" for a in ASSETS if a in x and a not in state['late']]
+                 f"{says.get(call(x[a]), quiet)[0]} **{ASSETS[a]['name']}: {says.get(call(x[a]), quiet)[1]}** · {_pct(x[a]['this_year'])} this year\n{level(a, x[a])}" for a in ASSETS if a in x and a not in state['late']]
         late = [ASSETS[a]['name'] for a in ASSETS if a in state['late']]
         if late:
             lines.append(f"🟠 Prices are late for {', '.join(late)}.")
