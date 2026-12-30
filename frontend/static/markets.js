@@ -159,7 +159,7 @@ function otherRow(m) {
   let [order, wait] = ['No orders', ''], next = when(x.next), go = solo ? open(m, m) : `data-page="portfolio" data-market="${m}"`;
   if (!x.started) [wait, go] = ['The first check', solo ? '' : go];
   else if (x.late) [order, wait] = LATER;
-  else if (!solo) wait = !x.buying ? 'Market above its 200-day average' : x.trail && x.hold.length ? `Monthly list, or a stock falling ${Math.round(x.trail * 100)}%` : desk() ? 'The next monthly list' : 'The next list';
+  else if (!solo) wait = !x.buying ? (desk() ? 'Market above its 200-day average' : 'A stronger market') : x.trail && x.hold.length ? (desk() ? `Monthly list, or a stock falling ${Math.round(x.trail * 100)}%` : `List or a ${Math.round(x.trail * 100)}% fall`) : desk() ? 'The next monthly list' : 'The next list';
   else {
     if (doing(x.call)) [order, wait] = [act(x.call), m === 'gold' ? `${owns(m) ? 'Higher' : 'Lower'} than 12 months ago` : `3% ${owns(m) ? 'above' : 'below'} its 200-day average`];
     else wait = `${desk() ? 'Price' : owns(m) ? 'Sells' : 'Buys'} ${limit(x)}`;
