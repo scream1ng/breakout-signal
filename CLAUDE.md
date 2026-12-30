@@ -156,6 +156,7 @@ Reset: `python -m app.core.paper_trader --reset` (archives to `paper_trades_arch
 
 **Thailand is the only trade signal.** Australia and the US are paper lists for information. Two Discord channels: `th` (Thai orders) and `news` (everything else).
 Three separate paper accounts, decided after the close, filled at the next open.
+Thai practice orders use the live SETTRADE bids and offers from 10:01 (`fill` in `markets.py`, `order_book.py`): buys pay the offers, sells take the bids, and an order can be filled in part. If SETTRADE does not answer, the opening price plus a small cost is used. Nothing is ever sent to a broker.
 State is one JSON row per market (`DailyState` keys `market_th`, `market_au`, `market_us`).
 
 | Market | Checked | Buy | Sell | No buys while |
@@ -327,6 +328,7 @@ py -m tests.test_settrade
 | 16:45 | 09:45 | `eod_scan` |
 | 17:40 | 10:40 | `live_backtest` (Backtest tab: the paper rules, day by day) |
 | 18:10, 19:40, 21:10 Bangkok | | `market_th` |
+| 10:01, 10:10, 10:25 Bangkok | | `fill_th` (Thai practice orders against live bids and offers) |
 | 17:40, 19:10, 20:40 Sydney | | `market_au` |
 | 18:20, 19:50, 21:20 New York | | `market_us` |
 | 08:05, 09:35 every day | 01:05, 02:35 | `news` |

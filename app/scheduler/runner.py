@@ -246,12 +246,13 @@ def register_jobs() -> None:
         run_intraday_scan,
         run_review_scan,
         run_market_th,
+        run_fill_th,
         run_market_au,
         run_market_us,
         run_news,
         run_live_backtest,
     )
-    from app.core.markets import MARKETS
+    from app.core.markets import FILLS, MARKETS
     from app.core.news import CHECKS
 
     scheduler = get_scheduler()
@@ -290,6 +291,7 @@ def register_jobs() -> None:
     # The later slots only do something if prices were late or a run was missed.
     for name, fn, zone, days, slots in (
         ('market_th', run_market_th, 'Asia/Bangkok', 'mon-fri', MARKETS['th']['checks']),
+        ('fill_th', run_fill_th, 'Asia/Bangkok', 'mon-fri', FILLS),
         ('market_au', run_market_au, 'Australia/Sydney', 'mon-fri', MARKETS['au']['checks']),
         ('market_us', run_market_us, 'America/New_York', 'mon-fri', MARKETS['us']['checks']),
         ('news', run_news, 'Asia/Bangkok', 'mon-sun', CHECKS),

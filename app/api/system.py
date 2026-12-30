@@ -95,7 +95,7 @@ _JOB_MAP: dict | None = None
 def _get_job_map() -> dict:
     global _JOB_MAP
     if _JOB_MAP is None:
-        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest, run_dividend, run_strong_calm, run_live_backtest, run_market_th, run_market_au, run_market_us, run_news
+        from app.scheduler.jobs import run_eod_scan, run_intraday_scan, run_review_scan, run_us_strongest, run_dividend, run_strong_calm, run_live_backtest, run_market_th, run_fill_th, run_market_au, run_market_us, run_news
         _JOB_MAP = {
             'eod_scan':      run_eod_scan,
             'intraday_scan': run_intraday_scan,
@@ -105,6 +105,7 @@ def _get_job_map() -> dict:
             'strong_calm':   run_strong_calm,
             'live_backtest': run_live_backtest,
             'market_th':     run_market_th,
+            'fill_th':       run_fill_th,
             'market_au':     run_market_au,
             'market_us':     run_market_us,
             'news':          run_news,

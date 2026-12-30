@@ -66,3 +66,8 @@ def get_market_data():
                 )
                 _auth_ts = time.time()
     return _investor.MarketData()
+
+def get_realtime():
+    """Returns a new live-price connection (bids and offers). The caller stops it."""
+    get_market_data()
+    return _investor.RealtimeDataConnection()

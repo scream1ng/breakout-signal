@@ -143,6 +143,12 @@ def run_market_th(job_context: dict | None = None) -> dict:
     return run('th')
 
 
+def run_fill_th(job_context: dict | None = None) -> dict:
+    """Fill the Thai practice orders from the live bids and offers, just after the SET opens."""
+    from app.core.markets import fill
+    return fill()
+
+
 def run_market_au(job_context: dict | None = None) -> dict:
     """Australia paper account, after every ASX close. A new list comes once a month."""
     from app.core.markets import run

@@ -208,7 +208,7 @@ function macro() {
 }
 
 /* ── Status: did every job run? Not in the menu, only linked from the FAQ ── */
-const JOB = { market_th: 'Thai orders', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest' };
+const JOB = { market_th: 'Thai orders', fill_th: 'Thai practice buys and sells', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest' };
 function status() {
   if (!S) return '<div class="loading"></div><div class="loading"></div>';
   if (S.failed) return OOPS('The status');
