@@ -1,7 +1,7 @@
 /* Signal (what to do), Portfolio (what is held), Backtest (does it work), Macro (the world today) and FAQ (how it works).
    Data: /api/markets (practice accounts), /api/news (gold and Bitcoin calls), /api/signal-log (record), /api/market-chart (prices)
    /api/macro (world map), /api/system (the Status page) and markets-results.json (10-year test). Amounts are percentages of the account, so they fit an account of any size. */
-const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'macro', 'faq'], PLAIN = ['signal', 'macro', 'status'];   // plain: no market switch
+const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'macro'], PLAIN = ['signal', 'macro', 'status'];   // plain: no market switch
 const NAME = { th: 'Thailand', au: 'Australia', us: 'USA', gold: 'Gold', btc: 'Bitcoin' }, SHORT = { th: 'TH', us: 'US', au: 'AU', gold: 'Gold', btc: 'BTC' };
 const FUND = { th: 'SET50 fund', au: 'ASX 200 fund', us: 'S&P 500 fund' }, CUR = { th: '฿', us: '$', au: 'A$', gold: '$', btc: '$' };
 const SURE = {
@@ -107,8 +107,9 @@ const DRAW = {
 /* ── Shared pieces ── */
 const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
 const flip = () => { const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; return `<button class="flip" data-flip="1" aria-label="Switch to ${to} mode">${icon(to)}<span>${to === 'dark' ? 'Dark' : 'Light'} mode</span></button>`; };
+const help = () => `<button class="help" data-page="faq" aria-label="FAQ: how it works" ${page === 'faq' ? 'aria-current="page"' : ''}>${icon('faq')}<span>FAQ</span></button>`;   // read once, so not in the main menu
 function head() {
-  if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${flip()}</header>`;
+  if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice<span>&nbsp;money</span></span>' : ''}${help()}${flip()}</header>`;
   if (page === 'signal') { const [h, p] = headline(); return `<header class="head"><h1>${h}</h1>${p ? `<p class="muted">${p}</p>` : ''}</header>`; }
   return `<header class="head${['portfolio', 'backtest', 'macro'].includes(page) ? ' quiet' : ''}"><h1>${TITLE[page]}${PLAIN.includes(page) ? '' : `<span> · ${NAME[market]}</span>`}${page === 'portfolio' ? '<span> · practice money</span>' : ''}</h1></header>`;
 }
@@ -352,7 +353,7 @@ function menu() {
   const slim = store('bs_slim') === '1', result = (m) => SOLO.includes(m) ? call(m)?.follow : D?.[m].curve?.at(-1)?.[1];
   document.body.classList.toggle('slim', slim);
   const links = MARKETS.map((m) => { const r = result(m); return `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market && !PLAIN.includes(page) ? 'aria-current="true"' : ''}><b>${SHORT[m]}</b><span>${NAME[m]}</span>${r == null ? '' : `<em>${tone(r, 1)}</em>`}</button>`; }).join('');
-  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${flip()}`;
+  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${help()}${flip()}`;
 }
 function draw(fresh) {
   const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range', 'flip', 'slim'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
@@ -361,7 +362,7 @@ function draw(fresh) {
   const dock = $('#dock');   // built once, so the pills slide
   if (!dock.firstChild) dock.innerHTML = `${seg().replace('class="seg"', 'class="seg glass"')}<div class="tabs">${tabs()}</div>`;
   const [pill, bar] = dock.children; pill.hidden = PLAIN.includes(page) || !D;
-  pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.style.setProperty('--i', PAGES.indexOf(page === 'status' ? 'faq' : page));
+  pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.classList.toggle('none', !PAGES.includes(page)); bar.style.setProperty('--i', Math.max(0, PAGES.indexOf(page)));
   dock.querySelectorAll('button').forEach((b) => (b.dataset.page || b.dataset.market) === (b.dataset.page ? page : market) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const app = $('#app'); app.className = PLAIN.includes(page) ? '' : 'pill';
   app.innerHTML = head() + body();
