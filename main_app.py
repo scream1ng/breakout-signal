@@ -17,12 +17,12 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.storage.db import init_db
 from app.scheduler.runner import get_scheduler, register_jobs
-from app.api import system, portfolio, signals, trades, scan, macro, financials, us_strongest, dividend, strong_calm, markets
+from app.api import system, portfolio, signals, trades, scan, macro, financials, us_strongest, dividend, strong_calm, markets, push
 
 logging.basicConfig(
     level=logging.INFO,
@@ -107,6 +107,7 @@ app.include_router(us_strongest.router, prefix='/api', tags=['US Strongest 20'])
 app.include_router(dividend.router, prefix='/api', tags=['Dividend 20'])
 app.include_router(strong_calm.router, prefix='/api', tags=['Strong 10'])
 app.include_router(markets.router, prefix='/api', tags=['Markets'])
+app.include_router(push.router, prefix='/api', tags=['Notifications'])
 
 # ── Static file mounts ────────────────────────────────────────────────────────
 app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
@@ -117,6 +118,13 @@ app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
 @app.get('/chart', include_in_schema=False)
 def serve_chart():
     return RedirectResponse(url='/')
+
+
+# ── Notifications ────────────────────────────────────────────────────────────
+# From the root, because a worker only looks after pages below its own address.
+@app.get('/sw.js', include_in_schema=False)
+def service_worker():
+    return FileResponse(os.path.join(STATIC_DIR, 'sw.js'), media_type='text/javascript', headers={'Cache-Control': 'no-cache'})
 
 
 # ── SPA catch-all ─────────────────────────────────────────────────────────────

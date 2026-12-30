@@ -28,7 +28,7 @@ const ASK = {
 };
 // From 20,000 reshuffled 10-year runs of the backtest, slowed to 7% a year.
 const EXPECT = { th: 'Plan for about 7% a year, a fall of about 30% at some point, and a 1 in 4 chance of still being down after 5 years.' };
-const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', macro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.6 4 3.6 14 0 18M12 3c-3.6 4-3.6 14 0 18', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18', side: 'M6 4.500h12a2.500 2.500 0 0 1 2.500 2.500v10a2.500 2.500 0 0 1-2.500 2.500H6A2.500 2.500 0 0 1 3.500 17V7A2.500 2.500 0 0 1 6 4.500zM9.500 4.500v15', dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.400-1.400M17.3 6.700l1.400-1.400' };
+const PATHS = { bell: 'M6 16.500v-5.500a6 6 0 1 1 12 0v5.500l1.500 1.500h-15zM10 21h4', signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', macro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.6 4 3.6 14 0 18M12 3c-3.6 4-3.6 14 0 18', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18', side: 'M6 4.500h12a2.500 2.500 0 0 1 2.500 2.500v10a2.500 2.500 0 0 1-2.500 2.500H6A2.500 2.500 0 0 1 3.500 17V7A2.500 2.500 0 0 1 6 4.500zM9.500 4.500v15', dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.400-1.400M17.3 6.700l1.400-1.400' };
 const TITLE = { signal: 'Signal', portfolio: 'Portfolio', backtest: 'Backtest', macro: 'Macro', faq: 'FAQ', status: 'Status' };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
 
@@ -36,7 +36,7 @@ const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const LOGO = '<svg class="logo" viewBox="0 0 47 47" fill="currentColor" aria-hidden="true"><rect x="1" y="11.5" width="7" height="5" rx="2.2"/><rect x="10.5" y="11.5" width="7" height="5" rx="2.2"/><rect x="20" y="11.5" width="7" height="5" rx="2.2"/><rect x="1" y="26" width="11" height="19" rx="3"/><rect x="16" y="21.5" width="11" height="19" rx="3"/><rect x="31" y="2" width="15" height="34" rx="3.6"/></svg>';
 
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
-let D = null, R = null, N = null, L = null, G = null, W = null, S = null, land = '764', failed = false, all = new Set(), pick = null, range = 1, Q = {};
+let D = null, R = null, N = null, L = null, G = null, W = null, S = null, land = '764', failed = false, all = new Set(), pick = null, range = 1, Q = {}, B = { want: [] };
 // The address says where we are: #signal, #portfolio-us, #backtest-gold. So the phone's back swipe works.
 let page = 'signal', market = 'th';
 function where() {
@@ -108,8 +108,9 @@ const DRAW = {
 const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
 const flip = () => { const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; return `<button class="flip" data-flip="1" aria-label="Switch to ${to} mode">${icon(to)}<span>${to === 'dark' ? 'Dark' : 'Light'} mode</span></button>`; };
 const help = () => `<button class="help" data-page="faq" aria-label="FAQ: how it works" ${page === 'faq' ? 'aria-current="page"' : ''}>${icon('faq')}<span>FAQ</span></button>`;   // read once, so not in the main menu
+const bell = () => `<button class="bell" data-bell="1" aria-label="Notifications: ${B.want.length ? 'on' : 'off'}" ${B.want.length ? 'data-on' : ''}>${icon('bell')}<span>Notifications</span><em>${B.want.length ? 'On' : 'Off'}</em></button>`;
 function head() {
-  if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice<span>&nbsp;money</span></span>' : ''}${help()}${flip()}</header>`;
+  if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${bell()}${help()}${flip()}</header>`;
   if (page === 'signal') { const [h, p] = headline(); return `<header class="head"><h1>${h}</h1>${p ? `<p class="muted">${p}</p>` : ''}</header>`; }
   return `<header class="head${['portfolio', 'backtest', 'macro'].includes(page) ? ' quiet' : ''}"><h1>${TITLE[page]}${PLAIN.includes(page) ? '' : `<span> · ${NAME[market]}</span>`}${page === 'portfolio' ? '<span> · practice money</span>' : ''}</h1></header>`;
 }
@@ -139,7 +140,7 @@ const ordered = (m) => !D[m].late && orders(m).length > 0;
 function thai() {
   const d = D.th, rows = orders('th');
   const pause = d.started && !d.buying ? `<p class="muted s hint">No buys now: the ${esc(d.fund)} is below its 200-day average.</p>` : '';
-  const body = d.late ? late(d) : rows.length ? orderList('th', rows) : desk() ? '' : list(`<div class="item quiet"><span class="grow">No orders</span><span class="muted s end">Next check ${when(d.next)}</span></div>`);
+  const body = d.late ? late(d) : rows.length ? orderList('th', rows) : desk() ? '' : list(`<div class="item quiet"><span class="grow">No orders</span><span class="muted s end">${d.started ? 'Next' : 'First'} check ${when(d.next)}</span></div>`);
   return desk() ? body + pause ? `<section class="sec">${body + pause}</section>` : '' : sec(NAME.th, rows.length && !d.late ? `<span class="muted s">${when(d.orders.opens, true)}</span>` : '', body + pause);
 }
 function headline() {
@@ -156,15 +157,15 @@ const LATER = ['<span class="warn">Late prices</span>', 'Don\'t trade yet'];
 function otherRow(m) {
   const solo = SOLO.includes(m), x = solo ? call(m) : D[m];
   let [order, wait] = ['No orders', ''], next = when(x.next), go = solo ? open(m, m) : `data-page="portfolio" data-market="${m}"`;
-  if (!x.started) [order, wait, go] = ['Not started', 'The first check', solo ? '' : go];
+  if (!x.started) [wait, go] = ['The first check', solo ? '' : go];
   else if (x.late) [order, wait] = LATER;
-  else if (!solo) wait = !x.buying ? 'Market above its 200-day average' : x.trail && x.hold.length ? `Monthly list, or a stock falling ${Math.round(x.trail * 100)}%` : 'The next monthly list';
+  else if (!solo) wait = !x.buying ? 'Market above its 200-day average' : x.trail && x.hold.length ? `Monthly list, or a stock falling ${Math.round(x.trail * 100)}%` : desk() ? 'The next monthly list' : 'The next list';
   else {
     if (doing(x.call)) [order, wait] = [act(x.call), m === 'gold' ? `${owns(m) ? 'Higher' : 'Lower'} than 12 months ago` : `3% ${owns(m) ? 'above' : 'below'} its 200-day average`];
-    else wait = `Price ${limit(x)}`;
+    else wait = `${desk() ? 'Price' : owns(m) ? 'Sells' : 'Buys'} ${limit(x)}`;
     if (m === 'gold') next = 'Month end';
   }
-  if (!desk() && order === 'No orders') wait = `Waiting for ${wait[0].toLowerCase()}${wait.slice(1)}`;   // no column title on a phone
+  if (!desk() && order === 'No orders' && !(solo && x.started)) wait = `Waiting for ${wait[0].toLowerCase()}${wait.slice(1)}`;   // no column title on a phone
   const tag = go ? 'button' : 'div';
   return `<${tag} class="item cols others${same(m, m)}" ${go}><span class="grow"><b>${NAME[m]}</b><span class="muted s">${wait}</span></span><span class="end"><span>${order}</span><span class="muted s">${next}</span></span></${tag}>`;
 }
@@ -177,24 +178,30 @@ function others() {
 const move = (m, t) => Q[m]?.stocks?.[t], num = (x, d) => x == null ? '<span class="muted">–</span>' : tone(x, d), when1 = (m) => !Q[m]?.day ? 'Day' : Q[m].today ? 'Today' : day(Q[m].day, SHORTDAY);
 const doingFacts = (m, t) => { const x = move(m, t), f = Q[m]?.market, vs = (k) => f?.[k] == null ? '' : ` <span class="muted">market ${pct(f[k])}</span>`; return x ? [[when1(m), num(x.d, 1)], ['1 month', num(x.m1) + vs('m1')], ['3 months', num(x.m3) + vs('m3')], ['Strength', x.rs == null ? '–' : `${x.rs} <span class="muted">market about 70</span>`]] : []; };
 const shade = (i, n) => `color-mix(in srgb, var(--ink) ${Math.round(88 - 62 * i / Math.max(n - 1, 1))}%, var(--card))`;
+// An account with nothing in it looks the same in every market, also before its first check.
+const summary = (made, line) => `<section><div class="big">${tone(made, 1)}</div><p class="muted">${line}</p></section>`;
+const starts = (x) => `starts ${new Date(x.next).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+const single = (row, hint) => `<section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span></div>${list(row)}${hint ? `<p class="muted s hint">${hint}</p>` : ''}</section>`;
+const onlyCash = (hint) => single('<div class="item hold"><span class="grow"><b>Cash</b></span><span class="w">100%</span></div>', hint);
 function portfolio() {
   const m = market;
   if (SOLO.includes(m)) {
     const x = call(m);
     if (!N) return '<div class="loading"></div>'; if (N.failed) return NEWSDOWN;
-    if (!x.started) return `<section><div class="big">Not started</div><p class="muted">First call ${when(x.next)}</p></section>`;
-    const row = (name, share, sel, attr) => `<${attr ? 'button' : 'div'} class="item hold${sel}" ${attr}><i class="sw" style="background:${name === 'Cash' ? 'var(--fill)' : shade(0, 1)}"></i><span class="grow"><b>${name}</b>${attr ? badge(x.call, 1) : ''}</span><span class="w">${share}%</span></${attr ? 'button' : 'div'}>`;
-    return `<section><div class="big">${tone(x.follow, 1)}</div><p class="muted">since ${day(x.start)} · buy and keep ${pct(x.hold, 1)}</p></section><section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span></div>${list(row(NAME[m], owns(m) ? 100 : 0, same(m, m), open(m, m)) + row('Cash', owns(m) ? 0 : 100, '', ''))}</section>`;
+    if (!x.started) return summary(0, `${starts(x)} · buy and keep 0.0%`) + onlyCash(`Nothing bought yet. First check ${when(x.next)}`);
+    return (x.late ? late(x) : '') + summary(x.follow, `since ${day(x.start)} · buy and keep ${pct(x.hold, 1)}`) + (owns(m)
+      ? single(`<button class="item hold${same(m, m)}" ${open(m, m)}><span class="grow"><b>${NAME[m]}</b>${badge(x.call, 1)}</span><span class="w">100%</span></button>`, `Sells ${limit(x)}${m === 'gold' ? ' at month end' : `. Next check ${when(x.next)}`}`)
+      : onlyCash(`Buys ${limit(x)}${m === 'gold' ? ' at month end' : `. Next check ${when(x.next)}`}`));
   }
   const d = D[m], note = d.late ? late(d) : '';
-  if (!d.started) return note + `<section><div class="big">Not started</div><p class="muted">First check ${when(d.next)}</p></section>`;
+  if (!d.started) return note + summary(0, `${starts(d)} · market 0.0%`) + onlyCash(`No stocks yet. First check ${when(d.next)}`);
+  if (!d.hold.length) return note + summary(d.curve.at(-1)[1], `since ${day(d.start)} · market ${pct(d.curve.at(-1)[2], 1)}`) + onlyCash(`No stocks yet. ${orders(m).length ? `First orders ${when(d.orders.opens, true)}` : `Next check ${when(d.next)}`}`);
   const gone = d.curve.at(-1), rows = [...d.hold].sort((a, b) => b.pct - a.pct), most = Math.max(d.cash, ...rows.map((h) => h.pct), 1), c = CUR[m];
   const bar = (v, cash) => `<i class="bar wide-only${cash ? ' cash' : ''}"><i style="width:${100 * v / most}%"></i></i>`;
-  return note + `<section><div class="big">${tone(gone[1], 1)}</div><p class="muted">since ${day(d.start)} · market ${pct(gone[2], 1)}</p></section>
-    ${rows.length ? `<div class="alloc" role="img" aria-label="Share of each stock">${rows.map((h, i) => `<i style="flex:${h.pct};background:${shade(i, rows.length)}"></i>`).join('')}${d.cash > 0 ? `<i style="flex:${d.cash};background:var(--fill)"></i>` : ''}</div>` : ''}
+  return note + summary(gone[1], `since ${day(d.start)} · market ${pct(gone[2], 1)}`) + `
+    <div class="alloc" role="img" aria-label="Share of each stock">${rows.map((h, i) => `<i style="flex:${h.pct};background:${shade(i, rows.length)}"></i>`).join('')}${d.cash > 0 ? `<i style="flex:${d.cash};background:var(--fill)"></i>` : ''}</div>
     <section class="sec"><div class="cap cols holds"><span class="grow"><span class="wide-only">Stock</span></span><span class="wide-only r">Bought</span><span class="wide-only r">Last close</span><span class="wide-only r">${d.trail ? 'Sell below' : 'Rank'}</span><span class="wide-only"></span><span class="r">% of account</span><span class="g">Profit</span></div>
-    ${list(rows.map((h, i) => `<button class="item hold cols holds${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}<span class="wide-only muted s cut">${full(h)}</span></span><span class="wide-only r muted">${c}${price(h.px)}</span><span class="wide-only r">${c}${price(h.now)}</span><span class="wide-only r muted">${h.line ? c + price(h.line) : h.rank || 'New'}</span>${bar(h.pct)}<span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold cols holds"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="wide-only"></span><span class="wide-only"></span><span class="wide-only"></span>${bar(d.cash, 1)}<span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}
-    ${rows.length ? '' : `<p class="muted s hint">No stocks yet. Next check ${when(d.next)}</p>`}</section>`;
+    ${list(rows.map((h, i) => `<button class="item hold cols holds${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}<span class="wide-only muted s cut">${full(h)}</span></span><span class="wide-only r muted">${c}${price(h.px)}</span><span class="wide-only r">${c}${price(h.now)}</span><span class="wide-only r muted">${h.line ? c + price(h.line) : h.rank || 'New'}</span>${bar(h.pct)}<span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold cols holds"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="wide-only"></span><span class="wide-only"></span><span class="wide-only"></span>${bar(d.cash, 1)}<span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}</section>`;
 }
 const AFTER = [['3m', '3 months'], ['1m', '1 month'], ['1w', '1 week']];
 function record(m) {
@@ -211,7 +218,7 @@ function backtest() {
   const d = R[m], years = [2018, 2020, 2022, 2024, 2026].map((y) => [d.ten.findIndex((p) => p[0] >= `${y}-01-01`), y]), now = d.ten.at(-1), test = solo && call(m)?.test;
   const wait = (k) => { let hi = 0, at, most = 0; for (const p of d.ten) { if (p[k] >= hi) { hi = p[k]; at = p[0]; } most = Math.max(most, new Date(p[0]) - new Date(at)); } return (most / 31557600000).toFixed(1); };
   const grew = (x) => x >= 10 ? Math.round(x) : x.toFixed(1);
-  return `<section><div class="big">${tone(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : d.ann[0] < d.ann[1] ? '<p><b>Just holding made more. The rule only made the falls smaller.</b></p>' : ''}</section>
+  return `<section><div class="big">${tone(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : d.ann[0] < d.ann[1] ? '<p><b>Just holding made more. The rule only made the falls smaller.</b></p>' : ''}</section>
     <section class="card pad chartbox">${chart('ten', d.ten, desk() ? 280 : 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
     ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${tone(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${tone(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]]).replace('facts"', 'facts stats"')}
     <div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td><b>${tone(y[1])}</b></td><td class="muted">${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
@@ -249,7 +256,7 @@ function macro() {
 }
 
 /* ── Status: did every job run? Not in the menu, only linked from the FAQ ── */
-const JOB = { market_th: 'Thai orders', fill_th: 'Thai practice buys and sells', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest' };
+const JOB = { market_th: 'Thai orders', fill_th: 'Thai practice buys and sells', remind_th: 'Thai reminder, 09:45', market_us: 'USA list', market_au: 'Australia list', news: 'Gold and Bitcoin calls', intraday_scan: 'Old scan, during the day', review_scan: 'Old scan, 16:25 review', eod_scan: 'Old scan, after the close', live_backtest: 'Old scan, backtest' };
 function status() {
   if (!S) return '<div class="loading"></div><div class="loading"></div>';
   if (S.failed) return OOPS('The status');
@@ -347,17 +354,17 @@ function body() {
   if (page === 'faq') return faq();
   const quiet = page === 'signal' && [D.th.started && !D.th.discord && 'the Thai orders', N && !N.failed && !N.discord && 'the news'].filter(Boolean);
   const left = page === 'portfolio' ? portfolio() : thai() + ['us', 'au'].filter(ordered).map(stockSection).join('') + others() + (quiet.length ? `<p class="muted s hint">Discord is not connected for ${quiet.join(' and ')}.</p>` : '');
-  return left;
+  return left + (desk() ? '' : '<p class="muted s hint">Practice money. No real orders are placed.</p>');
 }
 const tabs = () => PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
 function menu() {
-  const slim = store('bs_slim') === '1', result = (m) => SOLO.includes(m) ? call(m)?.follow : D?.[m].curve?.at(-1)?.[1];
+  const slim = store('bs_slim') === '1', result = (m) => SOLO.includes(m) ? call(m)?.follow ?? (N?.markets ? 0 : null) : D?.[m] && (D[m].curve?.at(-1)?.[1] ?? 0);
   document.body.classList.toggle('slim', slim);
   const links = MARKETS.map((m) => { const r = result(m); return `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market && !PLAIN.includes(page) ? 'aria-current="true"' : ''}><b>${SHORT[m]}</b><span>${NAME[m]}</span>${r == null ? '' : `<em>${tone(r, 1)}</em>`}</button>`; }).join('');
-  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${help()}${flip()}`;
+  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${bell()}${help()}${flip()}`;
 }
 function draw(fresh) {
-  const f = document.activeElement, back = ['market', 'page', 'open', 'done', 'range', 'flip', 'slim'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
+  const f = document.activeElement, back = ['market', 'page', 'open', 'done', 'range', 'flip', 'slim', 'bell'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
   if (pick && (!wide() || !D || !['signal', 'portfolio'].includes(page) || !detail(pick.m, pick.t))) pick = null;
   document.body.classList.toggle('open', !!pick); menu();
   const dock = $('#dock');   // built once, so the pills slide
@@ -381,6 +388,7 @@ addEventListener('click', (e) => {
   const c = e.target.closest('[data-land]'); if (c) { land = c.dataset.land; draw(); return; }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.flip) flipTheme();
+  else if (d.bell) bellSheet();
   else if (d.page) go(d.page, d.market);
   else if (d.market) go(PLAIN.includes(page) ? 'portfolio' : page, d.market);
   else if (d.slim) { store('bs_slim', store('bs_slim') === '1' ? '0' : '1'); draw(); }
@@ -396,7 +404,7 @@ addEventListener('click', (e) => {
 });
 function shut() { const { m, t } = pick; pick = null; draw(); $(`main [data-open="${m}"][data-t="${CSS.escape(t)}"]`)?.focus({ preventScroll: true }); }
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && pick && wide() && !sheet.open) shut(); });
-addEventListener('change', (e) => { const k = e.target.dataset?.done; if (!k) return; e.target.checked ? done.add(k) : done.delete(k); store('bs_done', JSON.stringify([...done].slice(-200))); });
+addEventListener('change', (e) => { if (e.target.dataset?.want) return choose(); const k = e.target.dataset?.done; if (!k) return; e.target.checked ? done.add(k) : done.delete(k); store('bs_done', JSON.stringify([...done].slice(-200))); });
 let from = null; const sheet = $('#sheet');   // pull the top of the sheet down to close it
 sheet.addEventListener('pointerdown', (e) => { if (e.target.closest('.grab') && !e.target.closest('button')) { from = e.clientY; sheet.setPointerCapture(e.pointerId); } });
 sheet.addEventListener('pointermove', (e) => { if (from !== null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`; });
@@ -412,6 +420,52 @@ for (const ev of ['pointermove', 'pointerdown', 'pointerleave']) addEventListene
 }, true);
 let size = innerWidth; addEventListener('resize', () => { if (innerWidth !== size) { size = innerWidth; if (wide() && sheet.open) sheet.close(); draw(); } });
 addEventListener('theme', () => { document.querySelectorAll('.flip').forEach((b) => { b.outerHTML = flip(); }); if (plot) drawPlot(); });
+
+/* ── Notifications: the bell, for this device only ── */
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const post = async (url, data) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+const myDevice = async () => (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
+function setBell(want) { B.want = want; const on = want.length > 0; document.querySelectorAll('.bell').forEach((b) => { b.toggleAttribute('data-on', on); b.ariaLabel = `Notifications: ${on ? 'on' : 'off'}`; b.querySelector('em').textContent = on ? 'On' : 'Off'; }); }
+function bellSheet(problem = '') {
+  const blocked = canPush() && Notification.permission === 'denied', off = blocked || !canPush();
+  const rows = [['th', 'Orders, and again at 09:45'], ['us', 'The monthly list'], ['au', 'The monthly list and sells'], ['gold', 'When the call changes'], ['btc', 'When the call changes']];
+  const help = blocked ? '<p><b>Notifications are blocked for this site.</b></p><p class="muted">Allow them in the settings of your phone or browser, then open this page again.</p>'
+    : canPush() ? '<p class="muted s">Only for this device. No message means nothing to do.</p>'
+    : apple() ? `<p><b>On iPhone and iPad, first put this site on your Home Screen</b></p><ol class="steps">${['Open this page in Safari', 'Tap Share, then Add to Home Screen', 'Open Breakout Signal from the Home Screen and tap the bell'].map((x) => `<li>${x}</li>`).join('')}</ol>`
+    : '<p><b>This browser can\'t show notifications.</b></p><p class="muted">Try Chrome, Edge, Firefox or Safari.</p>';
+  $('#sheet').innerHTML = `<div class="grab"><div class="row"><h2 id="sheet-title" class="grow">Notifications</h2><button class="x" data-close aria-label="Close">${icon('cross')}</button></div></div><div class="card list wants">${rows.map(([k, b]) => `<label class="item"><span class="grow"><b>${NAME[k]}</b><span class="muted s">${b}</span></span><input type="checkbox" role="switch" class="switch" data-want="${k}" ${B.want.includes(k) ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`).join('')}</div><div class="ask">${problem ? `<p class="down" role="alert">${problem}</p>` : ''}${help}</div>`;
+  if (!$('#sheet').open) $('#sheet').showModal();
+}
+let saving = Promise.resolve();
+async function choose() {
+  const allowed = await Notification.requestPermission();      // first, while the tap still counts. It asks only once
+  if (allowed !== 'granted') return bellSheet(allowed === 'denied' ? '' : 'Not allowed yet. Switch it on again and choose Allow.');
+  saving = saving.then(saveBell).catch(() => bellSheet('Could not save your choice. Try again in a minute.'));      // one at a time, so the last switch wins
+}
+async function saveBell() {
+  const want = [...document.querySelectorAll('[data-want]:checked')].map((x) => x.dataset.want);
+  if (!$('[data-want]') || want.join() === B.want.join()) return;
+  let sub = await myDevice();
+  if (!want.length) {
+    if (sub) { const { endpoint } = sub; await sub.unsubscribe(); post('/api/push/off', { endpoint }).catch(() => {}); }      // the server also drops it after the next message
+    return setBell([]);
+  }
+  const fresh = !sub || !B.want.length;
+  if (fresh) {
+    await sub?.unsubscribe();
+    await navigator.serviceWorker.register('/sw.js'); const reg = await navigator.serviceWorker.ready;
+    const { key } = await fetch('/api/push/key').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) });
+  }
+  try { setBell((await post('/api/push/on', { ...sub.toJSON(), want })).want); } catch (e) { if (fresh) await sub.unsubscribe(); throw e; }
+}
+async function checkBell() {      // what this device has on: the server knows
+  if (!canPush() || Notification.permission !== 'granted') return;
+  const sub = await myDevice().catch(() => null); if (!sub) return;
+  saving = saving.then(async () => { setBell((await post('/api/push/on', sub)).want); if ($('[data-want]')) bellSheet(); }).catch(() => {});
+}
+navigator.serviceWorker?.addEventListener('message', (e) => { if (!e.data?.go) return; if (sheet.open) sheet.close(); const { hash } = new URL(e.data.go); if (location.hash === hash) draw(true); else location.hash = hash; load(); loadNews(); });
 
 async function get(url) { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return await r.json(); } catch { return { failed: true }; } }
 let missed = false;
@@ -431,6 +485,6 @@ async function loadPage() {       // what only one page needs
   else if (page === 'status') { S = await get('/api/system?limit=200'); if (page === 'status') redraw(); }
   else loadLog();
 }
-draw(); load(); loadNews(); loadPage(); loadResults();
+draw(); load(); loadNews(); loadPage(); loadResults(); checkBell();
 const again = () => { if (!document.hidden && !sheet.open) { load(); loadNews(); if (page !== 'backtest') loadPage(); } };
 document.addEventListener('visibilitychange', again); setInterval(again, 3e5);   // every 5 minutes, so a page left open shows tonight's orders

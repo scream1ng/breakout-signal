@@ -536,6 +536,11 @@ def _post(m: str, state: dict, here: datetime) -> bool:
     msg = state.get('message')
     if not msg or msg['sent']:
         return False
+    if msg['list'] and not msg.get('popped') and here < opens_at(m, msg['fill_from']):
+        from app.core import push
+        push.orders(m, state)
+        msg['popped'] = True
+        save(m, state)          # before Discord: if that fails, the next try must not send this one again
     if webhook(m):
         _send(m, build_embeds(m, state, late=here >= opens_at(m, msg['fill_from'])))
     msg['sent'] = True
@@ -550,6 +555,7 @@ def run(m: str, now: datetime | None = None) -> dict:
     today = here.date()
     until = pd.Timestamp(today if (here.hour, here.minute) >= c['ready'] else today - timedelta(days=1))
     s = load(m) or new_state(m)
+    was_late = s.get('late')
     back = today - timedelta(days=1150 if m == 'th' else 460)      # a 2-year high needs more history than a 200-day average
     fund = calendar(m, prices([c['fund'], *c['always']], min(date.fromisoformat(s['start'] or today.isoformat()) - timedelta(days=15), back)))
     cal = fund.index[(fund.Close > 0) & (fund.index <= until)]
@@ -589,6 +595,9 @@ def run(m: str, now: datetime | None = None) -> dict:
     if busy and ready < (.85 if names else .5) * len(busy):
         first_time, s['late'] = s['late'] != at.date().isoformat(), at.date().isoformat()
         save(m, s)
+        if first_time and m == 'th':
+            from app.core import push
+            push.late(next_check(m, s, here))
         if first_time and webhook(m):      # silence would look like "nothing to do"
             _send(m, [{'title': f"🟠 {c['name']}: prices are late, don't trade yet", 'color': 0xf0b232,
                        'description': f"Prices of {_day(s['late'])} have not all arrived. It checks again by itself.\n\n"
@@ -615,6 +624,9 @@ def run(m: str, now: datetime | None = None) -> dict:
         record_orders(m, s)
     except Exception as e:      # the record must never stop an order from being sent
         log.warning('%s: orders not written to the record (%s)', c['name'], type(e).__name__)
+    if m == 'th' and was_late and s['message']['sent']:      # the warning is over and nothing new follows it
+        from app.core import push
+        push.solved()
     sent = _post(m, s, here)
     return {'stocks_scanned': len(px) - 1, 'signals_found': len(s['message']['list']), 'day': s['last'], 'list': make_list, 'sent': sent}
 

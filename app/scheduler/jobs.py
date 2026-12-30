@@ -149,6 +149,12 @@ def run_fill_th(job_context: dict | None = None) -> dict:
     return fill()
 
 
+def run_remind_th(job_context: dict | None = None) -> dict:
+    """A notification 15 minutes before the SET opens, only on a day with Thai orders."""
+    from app.core.push import remind
+    return remind()
+
+
 def run_market_au(job_context: dict | None = None) -> dict:
     """Australia paper account, after every ASX close. A new list comes once a month."""
     from app.core.markets import run

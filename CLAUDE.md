@@ -171,6 +171,12 @@ State is one JSON row per market (`DailyState` keys `market_th`, `market_au`, `m
 - Stock list: Yahoo, then TradingView, then the last saved list.
 - Test a channel: `POST /api/notify/test/th` (or `news`).
 
+### Notifications on phones and computers (`app/core/push.py`)
+The bell at the top of the site turns them on for one device. iPhone and iPad need the site on the Home Screen first. Discord stays as it is.
+Each device has a switch for Thailand, USA, Australia, Gold and Bitcoin (all off at first). Switching one on turns notifications on.
+Sent: Thai orders in the evening and again at 09:45 on the day, late Thai prices, the USA and Australia orders after their check, and a changed call for gold or Bitcoin. A quiet day sends nothing.
+Saved in `DailyState`: `push_keys` (the site's own signing key, made on first use, never shown) and `push_devices`. Deleting `push_keys` turns every device off.
+
 ### News calls and the record (`app/core/news.py`)
 Every morning at 08:05 Bangkok: one call (Buy, Hold, Sell, Wait) each for the USA, Australia, gold and Bitcoin. The site and Discord show Hold and Wait as "no orders".
 Discord gets a summary on Saturday, and a message on the day a call changes.
@@ -261,7 +267,7 @@ Open `http://localhost:8080` after starting app.
 
 | Tab | URL | Content |
 |---|---|---|
-| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer the markets are in the side menu, and clicking a stock opens its price chart on the right. The FAQ is not in the main menu: it is the "?" at the top on a phone, and at the bottom of the side menu. A quiet market always says "No orders"; only Buy and Sell get a badge. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
+| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer the markets are in the side menu, and clicking a stock opens its price chart on the right. The FAQ is not in the main menu: it is the "?" next to the bell at the top on a phone, and at the bottom of the side menu. A quiet market always says "No orders"; only Buy and Sell get a badge. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
 | **Macro** | `/#macro` | World map and lists: how strong each market is against the world fund |
 | **Status** | `/#status` | Did every job run. Not in the menu, linked at the end of the FAQ |
 
@@ -273,6 +279,7 @@ The old breakout pages, US Top 20, Dividend 20 and Strong 10 were taken off the 
 | `GET /api/market-chart/{market}/{code}` | 3 years of daily prices, only for a stock on the page |
 | `GET /api/market-moves/{market}` | Last day, 1 month, 3 months and strength (1 to 99 against the market fund) of the stocks on the page. Information only, kept for 10 minutes |
 | `GET /api/macro` | World markets, commodities, crypto and currencies |
+| `GET /api/push/key`, `POST /api/push/on`, `POST /api/push/off` | Notifications for one device |
 | `GET /api/news` | Today's calls for USA, Australia, gold, Bitcoin |
 | `GET /api/signal-log` | The record of every call and its result |
 | `GET /api/system` | Scheduler running, next run times, job run history |
@@ -330,6 +337,7 @@ py -m tests.test_settrade
 | 17:40 | 10:40 | `live_backtest` (Backtest tab: the paper rules, day by day) |
 | 18:10, 19:40, 21:10 Bangkok | | `market_th` |
 | 10:01, 10:10, 10:25 Bangkok | | `fill_th` (Thai practice orders against live bids and offers) |
+| 09:45 Bangkok | | `remind_th` (notification on a day with Thai orders) |
 | 17:40, 19:10, 20:40 Sydney | | `market_au` |
 | 18:20, 19:50, 21:20 New York | | `market_us` |
 | 08:05, 09:35 every day | 01:05, 02:35 | `news` |
