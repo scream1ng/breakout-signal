@@ -470,3 +470,98 @@ def test_an_order_unsent_over_a_weekend_is_not_called_late_before_monday(monkeyp
         s['message']['sent'] = False
         k._post('th', s, k._clock('Asia/Bangkok', date(2027, 1, day), hour, 0))
     assert 'late' not in got[0] and 'Monday 18 January' in got[0] and 'This message is late' in got[1]
+
+
+# ── Live bids and offers ──────────────────────────────────────────────────────
+def at_the_open(monkeypatch, s, books, clock='10:01', day=19):
+    from app.core import order_book
+    box = {'s': s}
+    monkeypatch.setattr(k, 'load', lambda m: json.loads(json.dumps(box['s'])))
+    monkeypatch.setattr(k, 'save', lambda m, x: box.update(s=x))
+    monkeypatch.setattr(order_book, 'read', lambda symbols: {t: b for t, b in books.items() if t in symbols})
+    hour, minute = map(int, clock.split(':'))
+    return k.fill(datetime(2027, 1, day, hour - 7, minute, tzinfo=timezone.utc)), box['s']
+
+
+def test_a_buy_pays_the_offers_and_only_the_fee_on_top(monkeypatch):
+    s = k.decide('th', account('th', '2027-01-18'), True, rows(['A.BK']), NEXT, False)
+    want = s['orders']['list'][0]['n']
+    did, s = at_the_open(monkeypatch, s, {'A': {'bid': [(10.0, 9999)], 'offer': [(10.1, 5000), (10.2, 90_000)]}})
+    assert did['fills'][0]['filled'] == want
+    out = filled('th', s, {'A.BK': frame(10.0)})
+    p, money = out['pos']['A.BK'], 5000 * 10.1 + (want - 5000) * 10.2
+    assert p['n'] == want and p['paid'] == pytest.approx(money / want) and p['spent'] == pytest.approx(money * 1.0017)
+    assert out['cash'] == pytest.approx(1_000_000 - p['spent']) and out['orders'] is None
+
+
+def test_a_thin_book_fills_part_and_later_slots_add_to_it(monkeypatch):
+    s = k.decide('th', account('th', '2027-01-18'), True, rows(['A.BK']), NEXT, False)
+    want = s['orders']['list'][0]['n']
+    _, s = at_the_open(monkeypatch, s, {'A': {'bid': [], 'offer': [(10.0, 1050)]}})
+    assert s['orders']['list'][0]['live']['n'] == 1000                    # whole lots only
+    did, s = at_the_open(monkeypatch, s, {'A': {'bid': [], 'offer': [(10.5, 2000)]}}, '10:10')
+    assert did['fills'][0]['filled'] == 3000 < want
+    out = filled('th', s, {'A.BK': frame(10.0)})
+    assert out['pos']['A.BK']['n'] == 3000 and out['orders'] is None      # the rest of a buy is dropped that day
+
+
+def test_a_sell_takes_the_bids_and_keeps_what_nobody_bought(monkeypatch):
+    s = account('th', '2027-01-18', **{'A.BK': (3000, 10.0)})
+    s['pos']['A.BK'].update(px=8.0, got=300.0)
+    s = k.decide('th', s, True, None, NEXT, False)
+    _, s = at_the_open(monkeypatch, s, {'A': {'bid': [(7.9, 1000)], 'offer': [(8.0, 9999)]}})
+    out = filled('th', s, {'A.BK': frame(8.0)}, '2027-01-19')
+    p = out['pos']['A.BK']
+    assert p['n'] == 2000 and p['spent'] == pytest.approx(20_000) and p['got'] == pytest.approx(200)
+    assert out['trades'][0]['n'] == 1000 and out['trades'][0]['px'] == 7.9 and out['cash'] == pytest.approx(970_000 + 7900 - 50)
+    assert out['orders']['list'][0]['n'] == 2000 and 'live' not in out['orders']['list'][0]
+    out = filled('th', out, {'A.BK': frame(8.0)}, '2027-01-20')           # no live prices the next day: the opening price
+    assert not out['pos'] and out['orders'] is None
+
+
+def test_nobody_selling_means_no_buy_and_nobody_buying_means_wait(monkeypatch):
+    s = account('th', '2027-01-18', **{'OLD.BK': (3000, 10.0)})
+    s['pos']['OLD.BK'].update(px=8.0)
+    s = k.decide('th', s, True, rows(['NEW.BK']), NEXT, False)
+    _, s = at_the_open(monkeypatch, s, {'NEW': {'bid': [(13.0, 9)], 'offer': []}, 'OLD': {'bid': [], 'offer': [(7.0, 9)]}})
+    out = filled('th', s, {'OLD.BK': frame(8.0), 'NEW.BK': frame(13.0)}, '2027-01-19')
+    assert list(out['pos']) == ['OLD.BK'] and [o['t'] for o in out['orders']['list']] == ['OLD.BK']
+
+
+def test_live_buys_never_cost_more_than_the_cash(monkeypatch):
+    names = [f'S{i}' for i in range(10)]
+    s = k.decide('th', account('th', '2027-01-18'), True, rows([f'{t}.BK' for t in names]), NEXT, False)
+    _, s = at_the_open(monkeypatch, s, {t: {'bid': [], 'offer': [(12.0, 10**7)]} for t in names})
+    out = filled('th', s, {f'{t}.BK': frame(10.0) for t in names})
+    assert 0 <= out['cash'] < 200_000 and all(p['n'] % 100 == 0 for p in out['pos'].values())
+
+
+def test_live_prices_from_a_closed_day_are_not_used(monkeypatch):
+    s = k.decide('th', account('th', '2027-01-18'), True, rows(['A.BK']), NEXT, False)
+    _, s = at_the_open(monkeypatch, s, {'A': {'bid': [], 'offer': [(99.0, 10**7)]}})
+    holiday = {'A.BK': frame(10.0).drop(pd.Timestamp('2027-01-19')), FUND['th']: frame(100).drop(pd.Timestamp('2027-01-19'))}
+    out = k.settle('th', s, holiday, pd.Timestamp('2027-01-20'))
+    assert out['pos']['A.BK']['paid'] == 10.0
+
+
+def test_no_answer_from_settrade_is_reported_and_leaves_the_orders_alone(monkeypatch):
+    s = k.decide('th', account('th', '2027-01-18'), True, rows(['A.BK']), NEXT, False)
+    with pytest.raises(RuntimeError, match='opening price'):
+        at_the_open(monkeypatch, s, {})
+    assert at_the_open(monkeypatch, account('th', '2027-01-18'), {})[0] == {'orders': 0, 'live_prices': False}
+    assert at_the_open(monkeypatch, s, {'PTT': {}}, day=18)[0] == {'orders': 0, 'live_prices': True}      # not due yet
+
+
+def test_reading_the_order_book_uses_real_prices_only(monkeypatch):
+    from app.core import order_book, settrade_client
+
+    class Live:
+        call_backer = type('C', (), {'stopped': False, 'stop': lambda self: setattr(self, 'stopped', True)})()
+
+        def subscribe_bid_offer(self, symbol, on_message, args):
+            flag, price = ('ATO', 0.0) if symbol == 'EARLY' else ('NORMAL', 5.0)
+            data = {'bid_flag': flag, 'ask_flag': flag, 'bid_price1': price, 'bid_volume1': 300, 'ask_price1': 0.0, 'ask_volume1': 0}
+            return type('S', (), {'start': lambda _: on_message({'is_success': symbol != 'BAD', 'data': data}, *args)})()
+    monkeypatch.setattr(settrade_client, 'get_realtime', Live)
+    assert order_book.read(['A', 'EARLY', 'BAD'], wait=.01) == {'A': {'bid': [(5.0, 300)], 'offer': []}}
+    assert Live.call_backer.stopped

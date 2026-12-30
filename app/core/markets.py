@@ -12,7 +12,8 @@ US         same list from the 500 most-traded stocks, no trailing sell, no buys 
            is below its 200-day average.
 
 Orders are decided on a finished close and filled on paper at the next open: whole shares, real lot
-sizes and fees, never more than the cash. Each account lives under one DailyState key, so there is no
+sizes and fees, never more than the cash. Thai orders are filled from the live bids and offers just after
+the open (`fill`), and at the opening price only when those could not be read. Each account lives under one DailyState key, so there is no
 schema change. A DB read error raises: treating it as "no account" would restart it.
 """
 
@@ -38,6 +39,7 @@ log = logging.getLogger(__name__)
 
 CHECK_DAY, LAST_CHECK_DAY = 10, 15   # the monthly list; a missed one can still be made up to day 15
 SLIP = 0.001                         # each side, on top of the fee and half a price step
+FILLS = ('10:01', '10:10', '10:25')  # Bangkok: the SET has opened by 10:00, the later slots fill what is left
 BUY_DAYS = 7                         # a buy that finds no price is dropped after a week
 WAIT_DAYS = 20                       # a held stock without trades this long gets a warning
 
@@ -229,17 +231,17 @@ def step(m: str, price: float) -> float:
     return next((s for below, s in ladder if price < below), .01 if m == 'au' else 2)
 
 
-def cost(m: str, price: float, amount: float) -> float:
-    """Broker fee, half a price step and slippage for one order."""
+def cost(m: str, price: float, amount: float, live: bool = False) -> float:
+    """Broker fee, half a price step and slippage for one order. A live fill already paid the real gap, so only the fee is left."""
     c = MARKETS[m]
-    return max(c['min_fee'], c['fee'] * amount) + amount * (.5 * step(m, price) / price + SLIP)
+    return max(c['min_fee'], c['fee'] * amount) + (0 if live else amount * (.5 * step(m, price) / price + SLIP))
 
 
-def affordable(m: str, price: float, money: float) -> int:
+def affordable(m: str, price: float, money: float, live: bool = False) -> int:
     """Most shares (in whole lots) that `money` covers, costs included."""
     c = MARKETS[m]
     n = int(money / price // c['lot']) * c['lot']
-    while n > 0 and n * price + cost(m, price, n * price) > money:
+    while n > 0 and n * price + cost(m, price, n * price, live) > money:
         n -= max(c['lot'], int(n * .001) // c['lot'] * c['lot'])
     return max(n, 0)
 
@@ -298,24 +300,34 @@ def settle(m: str, state: dict, px: dict[str, pd.DataFrame], until: pd.Timestamp
             waiting = []
             for o in sorted(s['orders']['list'], key=lambda o: o['o'] != 'SELL'):
                 t, price = o['t'], cell(o['t'], d, 'Open')
+                live = o.pop('live', None)
+                live = live if live and live['day'] == day else None
+                if live:
+                    price = live['money'] / live['n'] if live['n'] else 0.0
                 if o['o'] == 'SELL':
                     p = s['pos'][t]
-                    if not traded(t, d):
-                        waiting.append(o)   # halted: sell at the first open there is
+                    if not (live['n'] if live else traded(t, d)):
+                        waiting.append(o)   # halted, or nobody buying: sell at the first chance there is
                         continue
-                    money = p['n'] * price - cost(m, price, p['n'] * price)
+                    n = live['n'] if live and live['n'] < round(p['n']) else p['n']
+                    part = n / p['n']
+                    money = n * price - cost(m, price, n * price, bool(live))
                     s['cash'] += money
-                    s['trades'].append({'t': t, 'b': p['d'], 's': day, 'n': round(p['n']), 'px': round(price, 4), 'why': o['why'],
-                                        'g': round(((money + p['got']) / p['spent'] - 1) * 100, 1)})
-                    del s['pos'][t]
-                elif traded(t, d) and len(s['pos']) < c['hold']:
-                    n = min(o['n'], affordable(m, price, s['cash']))
+                    s['trades'].append({'t': t, 'b': p['d'], 's': day, 'n': round(n), 'px': round(price, 4), 'why': o['why'],
+                                        'g': round(((money + p['got'] * part) / (p['spent'] * part) - 1) * 100, 1)})
+                    if part == 1:
+                        del s['pos'][t]
+                    else:                   # too few buyers: the rest is sold on the next day
+                        p.update(n=p['n'] - n, spent=p['spent'] * (1 - part), got=p['got'] * (1 - part))
+                        waiting.append({**o, 'n': round(p['n'])})
+                elif (live['n'] if live else traded(t, d)) and len(s['pos']) < c['hold']:
+                    n = min(live['n'] if live else o['n'], affordable(m, price, s['cash'], bool(live)))
                     if n > 0 and n * price >= c['min_order']:
-                        spent = n * price + cost(m, price, n * price)
+                        spent = n * price + cost(m, price, n * price, bool(live))
                         s['cash'] -= spent
                         s['pos'][t] = {'n': n, 'cost': spent / n, 'paid': price, 'spent': spent, 'px': price, 'hi': price, 'd': day,
                                        'seen': day, 'got': 0.0, 'xd': []}
-                elif not price and (d - pd.Timestamp(o['from'])).days < BUY_DAYS:
+                elif not live and not price and (d - pd.Timestamp(o['from'])).days < BUY_DAYS:
                     waiting.append(o)       # Yahoo has no prices at all for that day: buy on the next day it does
             s['orders'] = {**s['orders'], 'list': waiting, 'sent': True} if waiting else None
         for t, p in s['pos'].items():
@@ -380,6 +392,41 @@ def decide(m: str, state: dict, up: bool, rows: pd.DataFrame | None, fill_from: 
     s['message'] = {'date': s['last'], 'fill_from': fill_from.isoformat(), 'list': out, 'up': up, 'keep': len(held) - len(leaving),
                     'sent': not (len(out) > len(old) or (buy_day and c['monthly']))}
     return s
+
+
+def fill(now: datetime | None = None) -> dict:
+    """Trade the waiting Thai practice orders against the live bids and offers, and keep the result for tonight's `settle`.
+
+    A buy pays the sellers' prices and a sell takes the buyers' prices, best first, like a real order sent now.
+    Nothing is sent to a broker. With no orders it reads one big stock, to show that the connection works.
+    """
+    from app.core import order_book
+    here = (now or datetime.now(timezone.utc)).astimezone(pytz.timezone(MARKETS['th']['tz']))
+    day, s = here.date().isoformat(), load('th')
+    orders = (s or {}).get('orders')
+    due = orders['list'] if orders and orders['fill_from'] <= day else []
+    for o in due:
+        if (o.get('live') or {}).get('day') != day:
+            o.pop('live', None)
+    left = {o['t']: o['n'] - (o.get('live') or {'n': 0})['n'] for o in due}
+    if due and not any(left.values()):
+        return {'skipped': 'every order is filled'}
+    books = order_book.read({code(t) for t, n in left.items() if n > 0} or {'PTT'})
+    if not due:
+        return {'orders': 0, 'live_prices': bool(books)}
+    if not books:
+        raise RuntimeError('Thailand: no live bids and offers from SETTRADE. If the market is open, practice orders use the opening price')
+    for o in due:
+        book = books.get(code(o['t']))
+        if not book or left[o['t']] <= 0:
+            continue
+        n, money = order_book.take(book['offer' if o['o'] == 'BUY' else 'bid'], left[o['t']], MARKETS['th']['lot'])
+        had = o.get('live') or {'n': 0, 'money': 0.0}
+        o['live'] = {'day': day, 'n': had['n'] + n, 'money': had['money'] + money, 'at': here.strftime('%H:%M')}
+    save('th', s)
+    return {'orders': len(due), 'live_prices': True, 'fills': [
+        {'order': o['o'], 'stock': code(o['t']), 'wanted': o['n'], 'filled': o['live']['n'],
+         'price': round(o['live']['money'] / o['live']['n'], 4) if o['live']['n'] else None} for o in due if o.get('live')]}
 
 
 # ── Discord ───────────────────────────────────────────────────────────────────
