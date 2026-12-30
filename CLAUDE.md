@@ -261,7 +261,7 @@ Open `http://localhost:8080` after starting app.
 
 | Tab | URL | Content |
 |---|---|---|
-| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer the markets are in the side menu, and clicking a stock opens its price chart on the right. A quiet market always says "No orders"; only Buy and Sell get a badge. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
+| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer the markets are in the side menu, and clicking a stock opens its price chart on the right. The FAQ is not in the main menu: it is the "?" at the top on a phone, and at the bottom of the side menu. A quiet market always says "No orders"; only Buy and Sell get a badge. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
 | **Macro** | `/#macro` | World map and lists: how strong each market is against the world fund |
 | **Status** | `/#status` | Did every job run. Not in the menu, linked at the end of the FAQ |
 
