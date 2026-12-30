@@ -172,7 +172,7 @@ State is one JSON row per market (`DailyState` keys `market_th`, `market_au`, `m
 - Test a channel: `POST /api/notify/test/th` (or `news`).
 
 ### News calls and the record (`app/core/news.py`)
-Every morning at 08:05 Bangkok: one call (Buy, Hold, Sell, Wait) each for the USA, Australia, gold and Bitcoin.
+Every morning at 08:05 Bangkok: one call (Buy, Hold, Sell, Wait) each for the USA, Australia, gold and Bitcoin. The site and Discord show Hold and Wait as "no orders".
 Discord gets a summary on Saturday, and a message on the day a call changes.
 
 | Market | Rule |
@@ -261,7 +261,7 @@ Open `http://localhost:8080` after starting app.
 
 | Tab | URL | Content |
 |---|---|---|
-| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer, clicking a stock opens its price chart. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
+| **Main** | `/` | Signal, Portfolio, Backtest, Macro, FAQ, with a market switch for TH, US, AU, Gold, BTC. On a computer the markets are in the side menu, and clicking a stock opens its price chart on the right. A quiet market always says "No orders"; only Buy and Sell get a badge. Amounts are always % of the account, never shares or money (`frontend/markets.html`) |
 | **Macro** | `/#macro` | World map and lists: how strong each market is against the world fund |
 | **Status** | `/#status` | Did every job run. Not in the menu, linked at the end of the FAQ |
 

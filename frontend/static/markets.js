@@ -28,7 +28,7 @@ const ASK = {
 };
 // From 20,000 reshuffled 10-year runs of the backtest, slowed to 7% a year.
 const EXPECT = { th: 'Plan for about 7% a year, a fall of about 30% at some point, and a 1 in 4 chance of still being down after 5 years.' };
-const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', macro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.6 4 3.6 14 0 18M12 3c-3.6 4-3.6 14 0 18', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18', dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.400-1.400M17.3 6.700l1.400-1.400' };
+const PATHS = { signal: 'M3 12h4l3-7 4 14 3-7h4', portfolio: 'M12 3v9l7.5 5M12 3a9 9 0 1 0 7.5 14A9 9 0 0 0 12 3z', backtest: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', macro: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3.6 4 3.6 14 0 18M12 3c-3.6 4-3.6 14 0 18', faq: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.7 9.4a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6h.01', cross: 'M6 6l12 12M18 6L6 18', side: 'M6 4.500h12a2.500 2.500 0 0 1 2.500 2.500v10a2.500 2.500 0 0 1-2.500 2.500H6A2.500 2.500 0 0 1 3.500 17V7A2.500 2.500 0 0 1 6 4.500zM9.500 4.500v15', dark: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.400-1.400M17.3 6.700l1.400-1.400' };
 const TITLE = { signal: 'Signal', portfolio: 'Portfolio', backtest: 'Backtest', macro: 'Macro', faq: 'FAQ', status: 'Status' };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
 
@@ -46,7 +46,7 @@ function where() {
 where();
 let done = new Set(); try { done = new Set(JSON.parse(store('bs_done') || '[]')); } catch { /* start empty */ }
 
-const wide = () => innerWidth >= 1000;
+const wide = () => innerWidth >= 1000, desk = () => innerWidth >= 820;   // wide: room for a chart next to the page. desk: side menu instead of the dock
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const n0 = (x) => Math.round(x).toLocaleString('en-US');
 const pct = (x, d = 0) => { const a = Math.abs(x).toFixed(d); return (+a === 0 ? '' : x > 0 ? '+' : '−') + (+a >= 1000 ? (+a).toLocaleString('en-US') : a) + '%'; };
@@ -64,17 +64,19 @@ function when(iso, from = false) {
 }
 const full = (x) => !x.nm || x.nm.toUpperCase() === x.t ? '' : esc(x.nm);   // PTT is just PTT
 const act = (a, small) => `<span class="act ${a.toLowerCase()}${small ? ' small' : ''}">${a}</span>`;
+const doing = (a) => a === 'Buy' || a === 'Sell', badge = (a, small) => doing(a) ? act(a, small) : '';   // a badge only when there is something to do
 const orders = (m) => [...(D[m].orders?.list || [])].sort((a, b) => (a.o === 'BUY') - (b.o === 'BUY'));
 const key = (m, o) => `${m}${o.from}${o.o}${o.t}`;
 const rank = (m, r) => r ? `Rank ${r}${D[m].listed ? ` of ${D[m].listed}` : ''}` : 'Left the list';
 const why = (m, o) => o.why === 'high' ? 'New 2-year high' : o.why === 'trail' ? `${Math.round(D[m].trail * 100)}% below its high` : rank(m, o.rank);
 const call = (a) => N?.markets?.[a];
 const owns = (a) => ['Buy', 'Hold'].includes(call(a)?.call);
+const limit = (x) => esc(x.level.replace(/^\w+ /, '').replace(' at month end', ''));   // "above $70,297"
 
 /* ── Charts ── */
 function chart(id, pts, h, o) {
   if (pts.length < 2) return '<p class="muted" style="padding:14px 0">The chart starts after the next trading day.</p>';
-  const w = Math.min(o.w || 1000, wide() ? 520 : innerWidth - 70), t = (x) => o.log ? Math.log(x) : x, vals = pts.flatMap((p) => [p[1], p[2]]);
+  const w = Math.min(o.w || 1000, desk() ? 760 : innerWidth - 70), t = (x) => o.log ? Math.log(x) : x, vals = pts.flatMap((p) => [p[1], p[2]]);
   const lo = Math.min(...vals), hi = Math.max(...vals), left = o.marks ? 42 : 1, foot = o.years ? 24 : 8;
   const X = (i) => left + (w - left - 5) * i / (pts.length - 1), Y = (v) => 8 + (h - 8 - foot) * (t(hi) - t(v)) / ((t(hi) - t(lo)) || 1);
   const path = (k) => 'M' + pts.map((p, i) => `${X(i).toFixed(1)} ${Y(p[k]).toFixed(1)}`).join('L');
@@ -105,7 +107,11 @@ const DRAW = {
 /* ── Shared pieces ── */
 const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
 const flip = () => { const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; return `<button class="flip" data-flip="1" aria-label="Switch to ${to} mode">${icon(to)}<span>${to === 'dark' ? 'Dark' : 'Light'} mode</span></button>`; };
-const head = () => `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${PLAIN.includes(page) ? '' : `<div class="wide-only end">${seg()}</div>`}${flip()}</header>`;
+function head() {
+  if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${['signal', 'portfolio'].includes(page) ? '<span class="tag">Practice money</span>' : ''}${flip()}</header>`;
+  if (page === 'signal') { const [h, p] = headline(); return `<header class="head"><h1>${h}</h1>${p ? `<p class="muted">${p}</p>` : ''}</header>`; }
+  return `<header class="head${['portfolio', 'backtest', 'macro'].includes(page) ? ' quiet' : ''}"><h1>${TITLE[page]}${PLAIN.includes(page) ? '' : `<span> · ${NAME[market]}</span>`}${page === 'portfolio' ? '<span> · practice money</span>' : ''}</h1></header>`;
+}
 const sec = (title, right, body) => `<section class="sec"><div class="row"><h2>${title}</h2>${right ? `<span class="end">${right}</span>` : ''}</div>${body}</section>`;
 const list = (rows) => `<div class="card list">${rows}</div>`;
 const more = (id, n) => `<button class="more" data-all="${id}">Show ${n} more</button>`;
@@ -113,27 +119,57 @@ const few = (id, rows, n = 5) => all.has(id) || rows.length <= n + 1 ? rows.join
 const same = (m, t) => wide() && pick && pick.m === m && pick.t === t ? ' sel' : '';
 const open = (m, t) => `data-open="${m}" data-t="${esc(t)}"`;
 const late = (x) => `<div class="note" role="alert"><b>Prices are late. Don't trade yet.</b>${x.next ? `Next try ${when(x.next)}.` : 'It tries again by itself.'}</div>`;
-const facts = (rows) => `<dl class="card pad facts">${rows.filter(Boolean).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+const facts = (rows) => `<dl class="card pad facts">${rows.filter(Boolean).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 const NEWSDOWN = '<p class="card pad muted">Could not load. Open the page again in a minute.</p>';
 
 /* ── Pages ── */
 function orderRow(m, o) {
   const k = key(m, o), buy = o.o === 'BUY';
-  return `<div class="item${same(m, o.t)}"><button class="pick" ${open(m, o.t)}>${act(buy ? 'Buy' : 'Sell')}<span class="grow"><b>${esc(o.t)}</b><span class="muted s cut">${why(m, o)}</span></span><span class="end"><b>${buy ? part(o.pct) : 'All'}</b><span class="muted s">${buy ? 'of account' : 'you own'}</span></span></button><label class="done"><input class="tick" type="checkbox" data-done="${esc(k)}" ${done.has(k) ? 'checked' : ''} aria-label="Done: ${buy ? 'buy' : 'sell'} ${esc(o.t)}"><span>Done</span></label></div>`;
+  return `<div class="item cols orders${same(m, o.t)}"><button class="pick" ${open(m, o.t)}>${act(buy ? 'Buy' : 'Sell')}<span class="grow"><b class="cut">${esc(o.t)}</b><span class="muted s cut">${why(m, o)}</span></span><span class="wide-only r">${CUR[m]}${price(o.px)}</span><span class="end"><b>${buy ? part(o.pct) : 'All'}</b><span class="muted s">${buy ? 'of account' : 'you own'}</span></span></button><label class="done"><input class="tick" type="checkbox" data-done="${esc(k)}" ${done.has(k) ? 'checked' : ''} aria-label="Done: ${buy ? 'buy' : 'sell'} ${esc(o.t)}"><span>Done</span></label></div>`;
 }
 function stockSection(m) {
-  const d = D[m], rows = orders(m), info = d.info ? ' <span class="info">info only</span>' : '';
-  const body = d.late ? late(d) : rows.length ? list(few(m, rows.map((o) => orderRow(m, o)))) : list(`<div class="item quiet"><span class="grow">No orders</span><span class="muted s end">Next check ${when(d.next)}</span></div>`);
-  const pause = d.started && !d.buying ? `<p class="muted s hint">No buys now: the ${esc(d.fund)} is below its 200-day average.</p>` : '';
-  const daily = d.monthly && d.trail && d.hold?.length && !rows.length ? `<p class="muted s hint">A stock that falls ${Math.round(d.trail * 100)}% from its high can be sold any day.</p>` : '';
-  return sec(NAME[m] + info, rows.length && !d.late ? `<span class="muted s">${when(d.orders.opens, true)}</span>` : '', body + pause + daily);
+  const d = D[m], rows = orders(m);
+  return sec(NAME[m] + (d.info ? ' <span class="info">info only</span>' : ''), `<span class="muted s">${when(d.orders.opens, true)}</span>`, orderList(m, rows));
 }
-const callRow = (a) => {
-  const x = call(a);
-  if (!x.started) return `<div class="item quiet"><span class="grow">${NAME[a]}</span><span class="muted s end">First call ${when(x.next)}</span></div>`;
-  return `<button class="item${same(a, a)}" ${open(a, a)}>${act(x.call)}<span class="grow"><b>${NAME[a]}</b><span class="muted s">${x.late ? `Prices are late. Next try ${when(x.next)}` : esc(x.level)}</span></span></button>`;
-};
-const newsSection = () => sec('Gold and Bitcoin <span class="info">info only</span>', '', !N ? '<div class="loading"></div>' : N.failed ? NEWSDOWN : list(SOLO.map(callRow).join('')) + `<p class="muted s hint">Next check ${when(call('btc').next)}</p>`);
+const orderList = (m, rows) => `<div class="cap cols orders wide-only"><span>Order</span><span>Stock</span><span>Why</span><span class="r">Last close</span><span class="r">Amount</span><span class="r">Done</span></div>` + list(few(m, rows.map((o) => orderRow(m, o))));
+const ordered = (m) => !D[m].late && orders(m).length > 0;
+// Thailand is the only trade signal, so it comes first. On a computer its orders are the title of the page.
+function thai() {
+  const d = D.th, rows = orders('th');
+  const pause = d.started && !d.buying ? `<p class="muted s hint">No buys now: the ${esc(d.fund)} is below its 200-day average.</p>` : '';
+  const body = d.late ? late(d) : rows.length ? orderList('th', rows) : desk() ? '' : list(`<div class="item quiet"><span class="grow">No orders</span><span class="muted s end">Next check ${when(d.next)}</span></div>`);
+  return desk() ? body + pause ? `<section class="sec">${body + pause}</section>` : '' : sec(NAME.th, rows.length && !d.late ? `<span class="muted s">${when(d.orders.opens, true)}</span>` : '', body + pause);
+}
+function headline() {
+  if (!D) return ['Signal', ''];
+  const d = D.th, n = orders('th').length, practice = 'Practice money.';
+  if (d.late) return ['Thai prices are late', practice];
+  if (!n) return ['No Thai orders', `${d.started ? 'Next' : 'First'} check ${when(d.next)}. ${practice}`];
+  const at = new Date(d.orders.opens), today = at.toDateString() === new Date().toDateString();
+  return [`${n} Thai order${n > 1 ? 's' : ''} for ${today ? 'today' : at.toLocaleDateString('en-GB', { weekday: 'long' })}`,
+    `Place ${n > 1 ? 'them' : 'it'} from ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} on ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. ${practice}`];
+}
+// Every quiet market says the same: no orders, what it waits for, and when it is checked again.
+const LATER = ['<span class="warn">Late prices</span>', 'Don\'t trade yet'];
+function otherRow(m) {
+  const solo = SOLO.includes(m), x = solo ? call(m) : D[m];
+  let [order, wait] = ['No orders', ''], next = when(x.next), go = solo ? open(m, m) : `data-page="portfolio" data-market="${m}"`;
+  if (!x.started) [order, wait, go] = ['Not started', 'The first check', solo ? '' : go];
+  else if (x.late) [order, wait] = LATER;
+  else if (!solo) wait = !x.buying ? 'Market above its 200-day average' : x.trail && x.hold.length ? `Monthly list, or a stock falling ${Math.round(x.trail * 100)}%` : 'The next monthly list';
+  else {
+    if (doing(x.call)) [order, wait] = [act(x.call), m === 'gold' ? `${owns(m) ? 'Higher' : 'Lower'} than 12 months ago` : `3% ${owns(m) ? 'above' : 'below'} its 200-day average`];
+    else wait = `Price ${limit(x)}`;
+    if (m === 'gold') next = 'Month end';
+  }
+  if (!desk() && order === 'No orders') wait = `Waiting for ${wait[0].toLowerCase()}${wait.slice(1)}`;   // no column title on a phone
+  const tag = go ? 'button' : 'div';
+  return `<${tag} class="item cols others${same(m, m)}" ${go}><span class="grow"><b>${NAME[m]}</b><span class="muted s">${wait}</span></span><span class="end"><span>${order}</span><span class="muted s">${next}</span></span></${tag}>`;
+}
+function others() {
+  const quiet = ['us', 'au'].filter((m) => !ordered(m)), news = !N ? '<div class="loading"></div>' : N.failed ? NEWSDOWN : '';
+  return sec('Other markets <span class="info">info only</span>', '', `<div class="cap cols others wide-only"><span>Market</span><span>Order</span><span>What we wait for</span><span class="r">Next check</span></div>` + (quiet.length || !news ? list([...quiet, ...(news ? [] : SOLO)].map(otherRow).join('')) : '') + news);
+}
 
 const shade = (i, n) => `color-mix(in srgb, var(--ink) ${Math.round(88 - 62 * i / Math.max(n - 1, 1))}%, var(--card))`;
 function portfolio() {
@@ -142,17 +178,18 @@ function portfolio() {
     const x = call(m);
     if (!N) return '<div class="loading"></div>'; if (N.failed) return NEWSDOWN;
     if (!x.started) return `<section><div class="big">Not started</div><p class="muted">First call ${when(x.next)}</p></section>`;
-    const row = (name, share, sel, attr) => `<${attr ? 'button' : 'div'} class="item hold${sel}" ${attr}><i class="sw" style="background:${name === 'Cash' ? 'var(--fill)' : shade(0, 1)}"></i><span class="grow"><b>${name}</b>${attr ? act(x.call, 1) : ''}</span><span class="w">${share}%</span></${attr ? 'button' : 'div'}>`;
+    const row = (name, share, sel, attr) => `<${attr ? 'button' : 'div'} class="item hold${sel}" ${attr}><i class="sw" style="background:${name === 'Cash' ? 'var(--fill)' : shade(0, 1)}"></i><span class="grow"><b>${name}</b>${attr ? badge(x.call, 1) : ''}</span><span class="w">${share}%</span></${attr ? 'button' : 'div'}>`;
     return `<section><div class="big">${tone(x.follow, 1)}</div><p class="muted">since ${day(x.start)} · buy and keep ${pct(x.hold, 1)}</p></section><section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span></div>${list(row(NAME[m], owns(m) ? 100 : 0, same(m, m), open(m, m)) + row('Cash', owns(m) ? 0 : 100, '', ''))}</section>`;
   }
   const d = D[m], note = d.late ? late(d) : '';
   const strongest = d.top?.length ? sec(d.monthly ? '15 strongest now' : 'Close to a 2-year high', d.monthly && d.top_at ? `<span class="muted s">${day(d.top_at, SHORTDAY)}</span>` : '', list(few('top' + m, d.top.map((x, i) => `<button class="item hold${same(m, x.t)}" ${open(m, x.t)}><span class="num">${i + 1}</span><span class="grow"><b>${esc(x.t)}</b><span class="muted s cut">${full(x)}</span></span></button>`)))) : '';
   if (!d.started) return note + `<section><div class="big">Not started</div><p class="muted">First check ${when(d.next)}</p></section>`;
-  const gone = d.curve.at(-1), rows = [...d.hold].sort((a, b) => b.pct - a.pct);
+  const gone = d.curve.at(-1), rows = [...d.hold].sort((a, b) => b.pct - a.pct), most = Math.max(d.cash, ...rows.map((h) => h.pct), 1), c = CUR[m];
+  const bar = (v, cash) => `<i class="bar wide-only${cash ? ' cash' : ''}"><i style="width:${100 * v / most}%"></i></i>`;
   return note + `<section><div class="big">${tone(gone[1], 1)}</div><p class="muted">since ${day(d.start)} · market ${pct(gone[2], 1)}</p></section>
     ${rows.length ? `<div class="alloc" role="img" aria-label="Share of each stock">${rows.map((h, i) => `<i style="flex:${h.pct};background:${shade(i, rows.length)}"></i>`).join('')}${d.cash > 0 ? `<i style="flex:${d.cash};background:var(--fill)"></i>` : ''}</div>` : ''}
-    <section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span><span class="g">Profit</span></div>
-    ${list(rows.map((h, i) => `<button class="item hold${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}</span><span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}
+    <section class="sec"><div class="cap cols holds"><span class="grow"><span class="wide-only">Stock</span></span><span class="wide-only r">Bought</span><span class="wide-only r">Last close</span><span class="wide-only r">${d.trail ? 'Sell below' : 'Rank'}</span><span class="wide-only"></span><span class="r">% of account</span><span class="g">Profit</span></div>
+    ${list(rows.map((h, i) => `<button class="item hold cols holds${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}<span class="wide-only muted s cut">${full(h)}</span></span><span class="wide-only r muted">${c}${price(h.px)}</span><span class="wide-only r">${c}${price(h.now)}</span><span class="wide-only r muted">${h.line ? c + price(h.line) : h.rank || 'New'}</span>${bar(h.pct)}<span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold cols holds"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="wide-only"></span><span class="wide-only"></span><span class="wide-only"></span>${bar(d.cash, 1)}<span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}
     ${rows.length ? '' : `<p class="muted s hint">No stocks yet. Next check ${when(d.next)}</p>`}</section>${rows.length ? '' : strongest}`;
 }
 const AFTER = [['3m', '3 months'], ['1m', '1 month'], ['1w', '1 week']];
@@ -171,15 +208,15 @@ function backtest() {
   const wait = (k) => { let hi = 0, at, most = 0; for (const p of d.ten) { if (p[k] >= hi) { hi = p[k]; at = p[0]; } most = Math.max(most, new Date(p[0]) - new Date(at)); } return (most / 31557600000).toFixed(1); };
   const grew = (x) => x >= 10 ? Math.round(x) : x.toFixed(1);
   return `<section><div class="big">${tone(d.ann[0], 1)}<small> a year</small></div><p class="muted">${word} ${pct(d.ann[1], 1)} · last 10 years, after costs</p>${m === 'th' ? '<p><b>Expect about 7% a year in real life</b></p>' : d.ann[0] < d.ann[1] ? '<p><b>Just holding made more. The rule only made the falls smaller.</b></p>' : ''}</section>
-    <div class="half"><div class="stack"><section class="card pad">${chart('ten', d.ten, 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
-    ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${tone(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${tone(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]])}</div>
-    <div class="stack"><div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td><b>${tone(y[1])}</b></td><td class="muted">${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
-    ${sec('Real calls since launch', '', record(m))}</div></div>`;
+    <section class="card pad chartbox">${chart('ten', d.ten, desk() ? 280 : 220, { marks: m === 'btc' ? [1, 3, 10, 30, 100] : [1, 2, 3, 4, 5, 6, 8], label: (v) => v + '×', years, log: 1, alt: 'Growth over ten years' })}<div style="margin-top:10px">${legend('Our rule', word)}</div></section>
+    ${facts([[`${CUR[m]}1 million became`, `${CUR[m]}${grew(now[1])} million`], ['Worst fall', `${tone(d.fall[0])} <span class="muted s vs">${word.toLowerCase()} ${pct(d.fall[1])}</span>`], ['Longest recovery', `${wait(1)} years <span class="muted s vs">${word.toLowerCase()} ${wait(2)}</span>`], ['Years our rule won', `${d.years.filter((y) => y[1] > y[2]).length} of ${d.years.length}`], test && [`Since ${test.since}`, `${tone(test.year[0], 1)} a year <span class="muted s vs">buy and keep ${pct(test.year[1], 1)}</span>`], ['Proof', `<button class="link" data-sure>${SURE[m][0]}</button>`]]).replace('facts"', 'facts stats"')}
+    <div class="card pad"><table><thead><tr><th>Year</th><th>Our rule</th><th>${word}</th></tr></thead><tbody>${[...d.years].reverse().map((y) => `<tr><td>${y[0]}</td><td><b>${tone(y[1])}</b></td><td class="muted">${pct(y[2])}</td></tr>`).join('')}</tbody></table></div>
+    ${sec('Real calls since launch', '', record(m))}`;
 }
 function faq() {
   const m = market, sure = `<ul class="checks">${SURE[m][2].map(([ok, t]) => `<li><b role="img" aria-label="${ok ? 'Passed' : 'Weak point'}" class="${ok ? 'up' : 'down'}">${ok ? '✓' : '✕'}</b><span>${t}</span></li>`).join('')}</ul>`;
   const rows = [...ASK[m], ['How sure are we?', `<p><b>${SURE[m][0]}</b></p>${sure}`, 'sure'], ['Can I lose money?', `Yes. ${EXPECT[m] || 'Expect less than the backtest in real life.'}`]];
-  return `<div class="half"><div class="card pad draw"><svg viewBox="0 0 360 186" role="img" aria-label="How the ${NAME[m]} rule works">${DRAW[m]}</svg></div><div class="card list">${rows.map(([q, a, id], i) => `<details class="qa" ${id ? `id="${id}"` : ''} ${i ? '' : 'open'}><summary>${q}</summary><div class="muted">${a}</div></details>`).join('')}</div></div>
+  return `<div class="card pad draw"><svg viewBox="0 0 360 186" role="img" aria-label="How the ${NAME[m]} rule works">${DRAW[m]}</svg></div><div class="card list">${rows.map(([q, a, id], i) => `<details class="qa" ${id ? `id="${id}"` : ''} ${i ? '' : 'open'}><summary>${q}</summary><div class="muted">${a}</div></details>`).join('')}</div>
     <p class="muted s hint"><a href="#status">System status</a></p>`;
 }
 
@@ -225,7 +262,7 @@ function detail(m, t) {
   if (SOLO.includes(m)) {
     const x = call(m); if (!x?.started) return null;
     const c = CUR[m];
-    return { m, t, nm: '', name: NAME[m], act: x.call, now: x.price, big: tone(x.this_year, 1), small: 'price this year', facts: [['Price now', c + n0(x.price)], m === 'gold' ? ['Price a year ago', c + n0(x.year_ago)] : ['200-day average', c + n0(x.average)], [owns(m) ? 'Sell below' : 'Buy above', esc(x.level.replace(/^\w+ \w+ /, ''))], ['Next check', when(x.next)]] };
+    return { m, t, nm: '', name: NAME[m], act: x.call, now: x.price, big: tone(x.this_year, 1), small: 'price this year', facts: [['Price now', c + n0(x.price)], m === 'gold' ? ['Price a year ago', c + n0(x.year_ago)] : ['200-day average', c + n0(x.average)], [owns(m) ? 'Sell below' : 'Buy above', limit(x).replace(/^\w+ /, '')], ['Next check', m === 'gold' ? 'Month end' : when(x.next)]] };
   }
   const d = D[m], h = d.hold?.find((x) => x.t === t), o = orders(m).find((x) => x.t === t), c = CUR[m], top = d.top?.find((x) => x.t === t);
   if (!h && !o && !top) return null;
@@ -233,25 +270,18 @@ function detail(m, t) {
     facts: [...(h.selling && o ? [['Why', why(m, o)], ['Order', when(d.orders.opens, true)]] : []), ['Bought', `${c}${price(h.px)} <span class="muted">${day(h.d, SHORTDAY)}</span>`], ['Last close', c + price(h.now)], h.line ? ['Sell below', c + price(h.line)] : ['Rank', h.rank ? `${h.rank}, sells past ${d.limit}` : 'New'], ['Part of account', part(h.pct)], h.quiet && ['Warning', 'No trades for weeks. Check the news.']] };
   if (o) return { m, t, nm: o.nm, name: t, o, act: o.o === 'BUY' ? 'Buy' : 'Sell', now: o.px, big: o.o === 'BUY' ? part(o.pct) : 'All', small: o.o === 'BUY' ? 'of your account' : 'you own',
     facts: [['Why', why(m, o)], ['Last close', c + price(o.px)], o.o === 'BUY' && d.trail && ['Sell below', `${c}${price(o.px * (1 - d.trail))} <span class="muted">moves up with it</span>`], ['Order', when(d.orders.opens, true)]] };
-  return { m, t, nm: top.nm, name: t, act: 'Wait', now: top.now, big: d.monthly ? `Rank ${top.rank}` : c + price(top.now), small: d.monthly ? 'on the list' : 'last close', high: top.high, facts: [top.high && ['2-year high', c + price(top.high)], ['Next check', when(d.next)]] };
+  return { m, t, nm: top.nm, name: t, act: '', now: top.now, big: d.monthly ? `Rank ${top.rank}` : c + price(top.now), small: d.monthly ? 'on the list' : 'last close', high: top.high, facts: [top.high && ['2-year high', c + price(top.high)], ['Next check', when(d.next)]] };
 }
 const meter = (x) => { if (!x.line || x.hi <= x.line) return ''; const at = Math.max(0, Math.min(100, 100 * (x.now - x.line) / (x.hi - x.line))); return `<div class="meter"><i style="left:${at}%"></i></div><div class="row s ends"><b class="down">Sell below ${CUR[x.m]}${price(x.line)}</b><span class="muted end">High ${CUR[x.m]}${price(x.hi)}</span></div>`; };
 function openSheet() {
   const x = detail(pick.m, pick.t); if (!x) return;
-  $('#sheet').innerHTML = `<div class="grab"><div class="row"><div class="grow"><h2 id="sheet-title" class="cut">${esc(x.name)}</h2><p class="muted s cut">${full(x)}</p></div>${act(x.act)}<button class="x" data-close aria-label="Close">${icon('cross')}</button></div></div><div class="big">${x.big}<small> ${x.small}</small></div>${meter(x)}${facts(x.facts)}`;
+  $('#sheet').innerHTML = `<div class="grab"><div class="row"><div class="grow"><h2 id="sheet-title" class="cut">${esc(x.name)}</h2><p class="muted s cut">${full(x)}</p></div>${badge(x.act)}<button class="x" data-close aria-label="Close">${icon('cross')}</button></div></div><div class="big">${x.big}<small> ${x.small}</small></div>${meter(x)}${facts(x.facts)}`;
   if (!$('#sheet').open) $('#sheet').showModal();
 }
 function panel() {
   const x = pick && detail(pick.m, pick.t); if (!x) return '';
-  return `<section class="card pad panel" aria-label="${esc(x.name)}"><div class="row top"><div class="grow"><div class="row names"><h2 class="cut">${esc(x.name)}</h2><span class="muted cut">${full(x)}</span>${act(x.act)}</div><p class="now">${x.now ? `<b>${CUR[x.m]}${price(x.now)}</b> ` : ''}<span>${x.big} <span class="muted">${x.small}</span></span></p></div><div class="per" role="group" aria-label="Period">${[[.25, '3M'], [1, '1Y'], [2, '2Y']].map(([v, n]) => `<button data-range="${v}" ${v === range ? 'aria-current="true"' : ''}>${n}</button>`).join('')}</div></div><div id="plot"></div><dl class="fx">${x.facts.filter(Boolean).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>`;
+  return `<div class="row names"><h2 class="cut">${esc(x.name)}</h2><span class="muted cut">${full(x)}</span>${badge(x.act)}<button class="x end" data-shut="1" aria-label="Close the chart">${icon('cross')}</button></div><div class="row top"><p class="now grow">${x.now ? `<b>${CUR[x.m]}${price(x.now)}</b> ` : ''}<span>${x.big} <span class="muted">${x.small}</span></span></p><div class="per" role="group" aria-label="Period">${[[.25, '3M'], [1, '1Y'], [2, '2Y']].map(([v, n]) => `<button data-range="${v}" ${v === range ? 'aria-current="true"' : ''}>${n}</button>`).join('')}</div></div><div id="plot"></div>${facts(x.facts)}`;
 }
-// What the page opens with: the first order, else the largest holding, else gold.
-function first() {
-  if (page === 'portfolio') { const h = STOCKS.includes(market) ? [...(D[market].hold || [])].sort((a, b) => b.pct - a.pct)[0] || D[market].top?.[0] : { t: market }; return h ? { m: market, t: h.t } : null; }
-  for (const m of STOCKS) if (orders(m).length) return { m, t: orders(m)[0].t };
-  const h = [...(D.th.hold || [])].sort((a, b) => b.pct - a.pct)[0]; return h ? { m: 'th', t: h.t } : { m: 'gold', t: 'gold' };
-}
-
 /* ── The price chart (computer only): TradingView's own small library, loaded when it is first needed ── */
 let library = null, plot = null, drawn = '';
 const bars = {};
@@ -313,28 +343,35 @@ function body() {
   if (!D) return '<div class="loading"></div><div class="loading"></div>';
   if (page === 'backtest') return backtest();
   if (page === 'faq') return faq();
-  if (!pick || !detail(pick.m, pick.t) || (page === 'portfolio' && pick.m !== market)) pick = first();
   const quiet = page === 'signal' && [D.th.started && !D.th.discord && 'the Thai orders', N && !N.failed && !N.discord && 'the news'].filter(Boolean);
-  const left = page === 'portfolio' ? portfolio() : STOCKS.map(stockSection).join('') + newsSection() + (quiet.length ? `<p class="muted s hint">Discord is not connected for ${quiet.join(' and ')}.</p>` : '');
-  return `<div class="two"><div class="stack">${left}</div>${wide() ? panel() : ''}</div>`;
+  const left = page === 'portfolio' ? portfolio() : thai() + ['us', 'au'].filter(ordered).map(stockSection).join('') + others() + (quiet.length ? `<p class="muted s hint">Discord is not connected for ${quiet.join(' and ')}.</p>` : '');
+  return left;
+}
+const tabs = () => PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
+function menu() {
+  const slim = store('bs_slim') === '1', result = (m) => SOLO.includes(m) ? call(m)?.follow : D?.[m].curve?.at(-1)?.[1];
+  document.body.classList.toggle('slim', slim);
+  const links = MARKETS.map((m) => { const r = result(m); return `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market && !PLAIN.includes(page) ? 'aria-current="true"' : ''}><b>${SHORT[m]}</b><span>${NAME[m]}</span>${r == null ? '' : `<em>${tone(r, 1)}</em>`}</button>`; }).join('');
+  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${flip()}`;
 }
 function draw(fresh) {
-  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range', 'flip'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
-  const tabs = PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
-  $('#side').innerHTML = `<div class="brand">${LOGO}Breakout Signal</div><nav aria-label="Main">${tabs}</nav>${flip()}`;
+  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range', 'flip', 'slim'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
+  if (pick && (!wide() || !D || !['signal', 'portfolio'].includes(page) || !detail(pick.m, pick.t))) pick = null;
+  document.body.classList.toggle('open', !!pick); menu();
   const dock = $('#dock');   // built once, so the pills slide
-  if (!dock.firstChild) dock.innerHTML = `${seg().replace('class="seg"', 'class="seg glass"')}<div class="tabs">${tabs}</div>`;
+  if (!dock.firstChild) dock.innerHTML = `${seg().replace('class="seg"', 'class="seg glass"')}<div class="tabs">${tabs()}</div>`;
   const [pill, bar] = dock.children; pill.hidden = PLAIN.includes(page) || !D;
   pill.style.setProperty('--i', MARKETS.indexOf(market)); bar.style.setProperty('--i', PAGES.indexOf(page === 'status' ? 'faq' : page));
   dock.querySelectorAll('button').forEach((b) => (b.dataset.page || b.dataset.market) === (b.dataset.page ? page : market) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const app = $('#app'); app.className = PLAIN.includes(page) ? '' : 'pill';
   app.innerHTML = head() + body();
+  $('#pane').hidden = !pick; $('#pane').innerHTML = pick ? panel() : '';
   if ($('#plot')) drawPlot(); else if (plot) { plot.remove(); plot = null; }
   const to = back && $(back) || fresh && $('main h1'); if (to) { if (to.matches('h1')) to.tabIndex = -1; to.focus({ preventScroll: true }); }
-  if (fresh) { scrollTo(0, 0); app.scrollTop = 0; }
+  if (fresh) { scrollTo(0, 0); app.scrollTop = 0; $('#pane').scrollTop = 0; }
 }
 function go(p, m = market) { const to = PLAIN.includes(p) ? p : `${p}-${m}`; if (location.hash !== '#' + to) location.hash = to; else draw(true); }
-addEventListener('hashchange', () => { where(); if ($('#sheet').open) $('#sheet').close(); draw(true); loadPage(); });
+addEventListener('hashchange', () => { where(); pick = null; if ($('#sheet').open) $('#sheet').close(); draw(true); loadPage(); });
 
 /* ── Events ── */
 addEventListener('click', (e) => {
@@ -342,8 +379,10 @@ addEventListener('click', (e) => {
   const c = e.target.closest('[data-land]'); if (c) { land = c.dataset.land; draw(); return; }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.flip) flipTheme();
-  else if (d.page) go(d.page);
-  else if (d.market) go(page, d.market);
+  else if (d.page) go(d.page, d.market);
+  else if (d.market) go(PLAIN.includes(page) ? 'portfolio' : page, d.market);
+  else if (d.slim) { store('bs_slim', store('bs_slim') === '1' ? '0' : '1'); draw(); }
+  else if (d.shut) shut();
   else if (d.open) { pick = { m: d.open, t: d.t }; if (wide()) draw(); else openSheet(); }
   else if (d.range) { range = +d.range; document.querySelectorAll('[data-range]').forEach((x) => +x.dataset.range === range ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (plot && bars[drawn]) zoom(bars[drawn].candles); }
   else if (d.all) { all.add(d.all); draw(); }
@@ -353,6 +392,8 @@ addEventListener('click', (e) => {
   else if ('redraw' in d) drawPlot();
   else if ('retry' in d) { failed = false; draw(); load(); }
 });
+function shut() { const { m, t } = pick; pick = null; draw(); $(`main [data-open="${m}"][data-t="${CSS.escape(t)}"]`)?.focus({ preventScroll: true }); }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && pick && wide() && !sheet.open) shut(); });
 addEventListener('change', (e) => { const k = e.target.dataset?.done; if (!k) return; e.target.checked ? done.add(k) : done.delete(k); store('bs_done', JSON.stringify([...done].slice(-200))); });
 let from = null; const sheet = $('#sheet');   // pull the top of the sheet down to close it
 sheet.addEventListener('pointerdown', (e) => { if (e.target.closest('.grab') && !e.target.closest('button')) { from = e.clientY; sheet.setPointerCapture(e.pointerId); } });
@@ -373,7 +414,7 @@ addEventListener('theme', () => { document.querySelectorAll('.flip').forEach((b)
 async function get(url) { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return await r.json(); } catch { return { failed: true }; } }
 let missed = false;
 sheet.addEventListener('close', () => { if (missed) redraw(); });   // data that came while a stock was open
-const redraw = () => { missed = sheet.open; if ((D || PLAIN.includes(page)) && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); };   // the FAQ needs no data, and a redraw would close its answers
+const redraw = () => { missed = sheet.open; if ((D || PLAIN.includes(page)) && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); else menu(); };   // the FAQ needs no data, and a redraw would close its answers
 async function load() { const got = await get('/api/markets'); failed = !!got.failed; if (failed && D) return; if (failed) return draw(); D = got; redraw(); }
 // The rest comes on its own, so a problem there never hides the Thai orders.
 async function loadNews() { const got = await get('/api/news'); if (!got.failed || !N) N = got; redraw(); }

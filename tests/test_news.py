@@ -57,7 +57,7 @@ def test_first_day_sends_the_summary_and_records_no_call(box):
     box['go']('2027-01-08')
     e = box['sent'][0][1]
     assert box['sent'][0][0] == 'news' and calls(box) == []
-    assert '**USA** · ' in e['description'] and 'Hold' not in e['description'] and '**Gold: Wait**' in e['description'] and '**Bitcoin: Wait**' in e['description']
+    assert '**USA** · ' in e['description'] and 'Hold' not in e['description'] and '⚪ **Gold: no orders**' in e['description'] and '⚪ **Bitcoin: no orders**' in e['description']
     box['go']('2027-01-08', 2)
     assert len(box['sent']) == 1
 
