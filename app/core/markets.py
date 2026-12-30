@@ -23,6 +23,7 @@ import copy
 import json
 import logging
 import re
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -402,12 +403,13 @@ def fill(now: datetime | None = None) -> dict:
     """
     from app.core import order_book
     here = (now or datetime.now(timezone.utc)).astimezone(pytz.timezone(MARKETS['th']['tz']))
+    if open_days('th', here.date())[0] != here.date():
+        return {'skipped': 'the market is closed today'}
     day, s = here.date().isoformat(), load('th')
     orders = (s or {}).get('orders')
     due = orders['list'] if orders and orders['fill_from'] <= day else []
-    for o in due:
-        if (o.get('live') or {}).get('day') != day:
-            o.pop('live', None)
+    if any(o.get('live') and o['live']['day'] != day for o in due):      # that day's closing prices never came
+        return {'skipped': 'the last fills are not booked yet'}
     left = {o['t']: o['n'] - (o.get('live') or {'n': 0})['n'] for o in due}
     if due and not any(left.values()):
         return {'skipped': 'every order is filled'}
@@ -464,8 +466,7 @@ def share(state: dict, o: dict) -> float:
 
 
 def _share(state: dict, o: dict) -> str:
-    x = share(state, o)
-    return f'{x:.0f}%' if x >= 1 else f'{x:.1f}%'
+    return f'{share(state, o):g}%'      # 6.6%, not 7%: fifteen orders of 7% would be more than the account
 
 
 def build_embeds(m: str, state: dict, late: bool = False) -> list[dict]:
@@ -474,7 +475,7 @@ def build_embeds(m: str, state: dict, late: bool = False) -> list[dict]:
     c, msg = MARKETS[m], state['message']
     opens = opens_at(m, msg['fill_from'])
     place = opens.date().isoformat()
-    again = lambda o: f"\nTold before, for {_day(o['from'])}. Skip it if you did it." if o['from'] < msg['fill_from'] else ''
+    again = lambda o: f"\nTold before, for {_day(opens_at(m, o['from']).date().isoformat())}. Skip it if you did it." if o['from'] < msg['fill_from'] else ''
     rank = lambda o: f"rank {o['rank']}" + (f" of {state['listed']}" if state.get('listed') else '') if o['rank'] else 'left the list'
     sells, buys = [], []
     for o in msg['list']:
@@ -665,19 +666,91 @@ def view(m: str, now: datetime | None = None) -> dict:
 _drawn: dict[str, tuple[float, list]] = {}
 
 
-def candles(ticker: str) -> list:
-    """About three years of daily prices for a chart, kept for an hour."""
+def candles(ticker: str, last: str = '') -> list:
+    """About three years of daily prices for a chart, kept for an hour. `last` is the newest day it should have."""
     kept = _drawn.get(ticker)
     if not kept or time.time() - kept[0] > 3600:
         frame = prices([ticker], date.today() - timedelta(days=1100)).get(ticker)
         if frame is None:
             return []
         frame = frame[(frame.Close > 0) & (frame.Open > 0)]
+        if len(frame) and frame.index[-1].date().isoformat() < last:
+            try:
+                new = _last_day([ticker]).get(ticker)
+                if new is not None and new.index[0] > frame.index[-1]:
+                    frame = pd.concat([frame[new.columns], new])
+            except Exception as e:           # the chart opens without that day
+                log.warning('%s: last day not read (%s)', ticker, type(e).__name__)
         kept = (time.time(), [[d.date().isoformat(), *(round(float(x), 4) for x in r)] for d, *r in frame[['Open', 'High', 'Low', 'Close']].itertuples()])
         if len(_drawn) > 200:
             _drawn.clear()
         _drawn[ticker] = kept
     return kept[1]
+
+
+_moves: dict[str, tuple[float, set, dict | None]] = {}
+_asking = threading.Lock()
+
+
+def _last_day(tickers: list[str]) -> dict[str, pd.DataFrame]:
+    """The last trading day from 5-minute prices: for some hours after the close, Yahoo's daily list lacks that day."""
+    import yfinance as yf
+    raw = yf.download(sorted(set(tickers)), period='1d', interval='5m', auto_adjust=False, group_by='ticker', progress=False, threads=8, ignore_tz=True)
+    have = set(raw.columns.get_level_values(0)) if len(raw) else set()
+    out = {}
+    for t in have & set(tickers):
+        f = raw[t].dropna(subset=['Close'])
+        if len(f):
+            day = f.index[-1].normalize()
+            f = f[f.index >= day]
+            out[t] = pd.DataFrame({'Open': f.Open.iloc[0], 'High': f.High.max(), 'Low': f.Low.min(), 'Close': f.Close.iloc[-1]}, index=[day])
+    return out
+
+
+def moves(m: str) -> dict:
+    """How the stocks on the page are doing, for information only: no order ever looks at this. Kept for 10 minutes.
+
+    Per stock: d (change on `day`), m1 and m3 (1 and 3 months), rs (1 to 99 against the market fund, the Macro page's formula).
+    """
+    from app.core.macro import _asset_stats
+    c, want = MARKETS[m], shown(m)
+    if not want:
+        return {'day': None, 'today': False, 'market': None, 'stocks': {}}
+    with _asking:       # many visitors at once ask Yahoo only once
+        kept = _moves.get(m)
+        if kept and kept[1] == set(want) and time.time() - kept[0] < (600 if kept[2] else 60):
+            if not kept[2]:
+                raise RuntimeError(f"{c['name']}: prices did not load a moment ago")
+            return kept[2]
+        _moves[m] = (time.time(), set(want), None)      # until it works: the others in the queue don't wait for Yahoo too
+        px = prices([c['fund'], *want.values()], date.today() - timedelta(days=130))
+        close = {t: f.Close[f.Close > 0] for t, f in px.items()}
+        bench = close.get(c['fund'])
+        if bench is None or len(bench) < 2:
+            raise RuntimeError(f"{c['name']}: no prices for the {c['fund_name']}")
+        if bench.index[-1] < pd.Timestamp(load(m)['last']):
+            for t, s in _last_day([c['fund'], *want.values()]).items():
+                if t in close and len(close[t]) and s.index[0] > close[t].index[-1]:
+                    close[t] = pd.concat([close[t], s.Close])
+            bench = close[c['fund']]
+        last = max(s.index[-1] for s in close.values() if len(s))
+
+        def one(s) -> dict | None:
+            if s is None or len(s) < 2:
+                return None
+            def since(months):
+                old = s[:last - pd.DateOffset(months=months)]
+                return round((s.iloc[-1] / old.iloc[-1] - 1) * 100, 1) if len(old) else None
+            got = _asset_stats(s, bench)
+            fresh = (last - s.index[-1]).days <= WAIT_DAYS      # halted for weeks: no strength
+            return {'px': got['last'], 'd': got['chg'] if s.index[-1] == last else None, 'm1': since(1), 'm3': since(3),
+                    'rs': round(got['rsm_hist'][-1]) if got['rsm_hist'] and fresh else None}
+
+        rows = {t: one(close.get(ticker)) for t, ticker in want.items()}
+        out = {'day': last.date().isoformat(), 'today': last.date() == datetime.now(pytz.timezone(c['tz'])).date(),
+               'market': {**one(bench), 'rs': None}, 'stocks': {t: r for t, r in rows.items() if r}}
+        _moves[m] = (time.time(), set(want), out)
+        return out
 
 
 def shown(m: str) -> dict[str, str]:

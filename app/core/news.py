@@ -170,13 +170,14 @@ def _pct(v: float) -> str:
 
 
 def strongest(m: str) -> str:
-    """The first five stocks of a paper list and when it is next checked, for the weekly summary."""
+    """The first five stocks a paper account holds and when its list is next checked, for the weekly summary."""
     try:
         s = markets.load(m)
     except Exception as e:                   # the summary goes out without them
         log.warning('%s list not read (%s)', m, type(e).__name__)
         return ''
-    top = f"\nStrongest stocks: {', '.join(markets.code(t) for t in s['top'][:5])}" if s and s['top'] else ''
+    held = [markets.code(t) for t in s['top'] if t in s['pos']][:5] if s else []      # never a stock that was not bought
+    top = f"\nStrongest stocks held: {', '.join(held)}" if held else ''
     at = markets.next_check(m, s, datetime.now(timezone.utc))
     return top + (f"\nNext monthly check: <t:{int(datetime.fromisoformat(at).timestamp())}:f>" if at else '')
 

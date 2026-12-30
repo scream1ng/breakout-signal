@@ -69,7 +69,7 @@ button.item:active, .pick:active { background: var(--pressed); }
 /* portfolio */
 .alloc { display: flex; gap: 3px; height: 22px; } .alloc i { border-radius: 5px; min-width: 2px; }
 .cap { display: flex; gap: 12px; padding: 0 16px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.item.hold { min-height: 52px; } .hold .grow { display: flex; align-items: center; min-width: 0; } .hold .grow .s { margin: 0 0 0 10px; } .hold .grow b { min-width: 34px; } .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; } .w { width: 48px; text-align: right; } .g { min-width: 62px; text-align: right; } .num { width: 22px; color: var(--muted); font-weight: 600; }
+.item.hold { min-height: 52px; } .hold .grow { display: flex; align-items: center; min-width: 0; } .hold .grow .s { margin: 0 0 0 10px; } .hold .grow b { min-width: 34px; } .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; } .w { width: 48px; text-align: right; } .g { min-width: 62px; text-align: right; }
 
 /* macro and status */
 .map { display: block; width: 100%; } .map path { stroke: var(--card); stroke-width: .7; stroke-linejoin: round; } .map [data-land] { cursor: pointer; } .map [data-land]:hover { opacity: .8; } .map .ring { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }

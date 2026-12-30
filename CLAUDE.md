@@ -271,6 +271,7 @@ The old breakout pages, US Top 20, Dividend 20 and Strong 10 were taken off the 
 |---|---|
 | `GET /api/markets` | The three paper accounts |
 | `GET /api/market-chart/{market}/{code}` | 3 years of daily prices, only for a stock on the page |
+| `GET /api/market-moves/{market}` | Last day, 1 month, 3 months and strength (1 to 99 against the market fund) of the stocks on the page. Information only, kept for 10 minutes |
 | `GET /api/macro` | World markets, commodities, crypto and currencies |
 | `GET /api/news` | Today's calls for USA, Australia, gold, Bitcoin |
 | `GET /api/signal-log` | The record of every call and its result |
