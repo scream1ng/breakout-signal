@@ -247,6 +247,7 @@ def register_jobs() -> None:
         run_review_scan,
         run_market_th,
         run_fill_th,
+        run_remind_th,
         run_market_au,
         run_market_us,
         run_news,
@@ -292,6 +293,7 @@ def register_jobs() -> None:
     for name, fn, zone, days, slots in (
         ('market_th', run_market_th, 'Asia/Bangkok', 'mon-fri', MARKETS['th']['checks']),
         ('fill_th', run_fill_th, 'Asia/Bangkok', 'mon-fri', FILLS),
+        ('remind_th', run_remind_th, 'Asia/Bangkok', 'mon-fri', ('09:45',)),
         ('market_au', run_market_au, 'Australia/Sydney', 'mon-fri', MARKETS['au']['checks']),
         ('market_us', run_market_us, 'America/New_York', 'mon-fri', MARKETS['us']['checks']),
         ('news', run_news, 'Asia/Bangkok', 'mon-sun', CHECKS),

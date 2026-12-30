@@ -277,6 +277,9 @@ def run(now: datetime | None = None) -> dict:
             log.warning('signal record: results not updated (%s)', type(e).__name__)
     _change_log(change)                      # first the record, then the state: a crash in between repeats, it never loses a call
     _save('market_news', s)
+    for e in entries:
+        from app.core import push
+        push.changed(e['name'], e['call'] == 'BUY', reason(e['market'], s['assets'][e['market']]).split('. ')[0], e['market'])
 
     saturday = (here.date() - timedelta(days=(here.weekday() - 5) % 7)).isoformat()
     weekly = s['week'] != saturday and (s['week'] is None or here.weekday() >= 5) and (not s['late'] or here.hour >= 9)
