@@ -105,14 +105,14 @@ const DRAW = {
 };
 
 /* ── Shared pieces ── */
-const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}>${SHORT[m]}</button>`).join('')}</div>`;
+const seg = () => `<div class="seg" role="group" aria-label="Market" style="--i:${MARKETS.indexOf(market)}">${MARKETS.map((m) => `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market ? 'aria-current="true"' : ''}><span class="short">${SHORT[m]}</span><span class="long">${NAME[m]}</span></button>`).join('')}</div>`;
 const flip = () => { const to = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; return `<button class="flip" data-flip="1" aria-label="Switch to ${to} mode">${icon(to)}<span>${to === 'dark' ? 'Dark' : 'Light'} mode</span></button>`; };
 const help = () => `<button class="help" data-page="faq" aria-label="FAQ: how it works" ${page === 'faq' ? 'aria-current="page"' : ''}>${icon('faq')}<span>FAQ</span></button>`;   // read once, so not in the main menu
 const bell = () => `<button class="bell" data-bell="1" aria-label="Notifications: ${B.want.length ? 'on' : 'off'}" ${B.want.length ? 'data-on' : ''}>${icon('bell')}<span>Notifications</span><em>${B.want.length ? 'On' : 'Off'}</em></button>`;
 function head() {
   if (!desk()) return `<header class="head"><h1>${TITLE[page]}</h1>${bell()}${help()}${flip()}</header>`;
   if (page === 'signal') { const [h, p] = headline(); return `<header class="head"><h1>${h}</h1>${p ? `<p class="muted">${p}</p>` : ''}</header>`; }
-  return `<header class="head${['portfolio', 'backtest', 'macro'].includes(page) ? ' quiet' : ''}"><h1>${TITLE[page]}${PLAIN.includes(page) ? '' : `<span> · ${NAME[market]}</span>`}${page === 'portfolio' ? '<span> · practice money</span>' : ''}</h1></header>`;
+  return `<header class="head${['portfolio', 'backtest', 'macro'].includes(page) ? ' quiet' : ''}"><h1>${TITLE[page]}${page === 'portfolio' ? '<span> · practice money</span>' : ''}</h1>${PLAIN.includes(page) || !D ? '' : seg()}</header>`;
 }
 const sec = (title, right, body) => `<section class="sec"><div class="row"><h2>${title}</h2>${right ? `<span class="end">${right}</span>` : ''}</div>${body}</section>`;
 const list = (rows) => `<div class="card list">${rows}</div>`;
@@ -358,10 +358,9 @@ function body() {
 }
 const tabs = () => PAGES.map((p) => `<button data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(p)}<span>${TITLE[p]}</span></button>`).join('');
 function menu() {
-  const slim = store('bs_slim') === '1', result = (m) => SOLO.includes(m) ? call(m)?.follow ?? (N?.markets ? 0 : null) : D?.[m] && (D[m].curve?.at(-1)?.[1] ?? 0);
+  const slim = store('bs_slim') === '1';
   document.body.classList.toggle('slim', slim);
-  const links = MARKETS.map((m) => { const r = result(m); return `<button data-market="${m}" aria-label="${NAME[m]}" ${m === market && !PLAIN.includes(page) ? 'aria-current="true"' : ''}><b>${SHORT[m]}</b><span>${NAME[m]}</span>${r == null ? '' : `<em>${tone(r, 1)}</em>`}</button>`; }).join('');
-  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${bell()}${help()}${flip()}`;
+  $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav>${bell()}${help()}${flip()}`;
 }
 function draw(fresh) {
   const f = document.activeElement, back = ['market', 'page', 'open', 'done', 'range', 'flip', 'slim', 'bell'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
@@ -390,7 +389,7 @@ addEventListener('click', (e) => {
   if (d.flip) flipTheme();
   else if (d.bell) bellSheet();
   else if (d.page) go(d.page, d.market);
-  else if (d.market) go(PLAIN.includes(page) ? 'portfolio' : page, d.market);
+  else if (d.market) go(page, d.market);
   else if (d.slim) { store('bs_slim', store('bs_slim') === '1' ? '0' : '1'); draw(); }
   else if (d.shut) shut();
   else if (d.open) { pick = { m: d.open, t: d.t }; if (wide()) draw(); else openSheet(); }
