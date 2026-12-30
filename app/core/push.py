@@ -78,7 +78,7 @@ def add(address: str, p256dh: str, auth: str, want: list[str] | None = None) -> 
             devices[address] = now
             _save('push_devices', devices)
     if new:
-        send('Notifications are on', 'You get a message when there is something to do.', 'hello', only=address)
+        send('Notifications are on', 'You get a message when there is something to do', 'hello', only=address)
     return {'new': new, 'want': now['want']}
 
 
@@ -136,31 +136,27 @@ def _names(words: list[str]) -> str:
 
 
 def order_message(state: dict, orders: list[dict], fill_from: str, today: bool = False, m: str = 'th') -> tuple[str, str]:
-    """(title, text) for the orders: the title says what to do, the text how much and when."""
+    """(title, text) for the orders. The title is short enough for one line on a phone, and iPhone puts "from Breakout Signal" below it."""
     from app.core import markets as k
     c, info = k.MARKETS[m], m != 'th'
     opens = k.opens_at(m, fill_from).astimezone(_bangkok())
-    note, where = ('\nInformation only', f"{c['name']}: ") if info else ('', '')
-    on = f"{opens:%A} {opens.day} {opens:%b}"
-    clock = f'{opens:%H:%M} Thai time'
+    first = 'Today: ' if today else f"{c['name']}: " if info else ''
+    clock = f"{'From' if today else f'{opens:%A} {opens.day} {opens:%b}, from'} {opens:%H:%M} Thai time"
+    note = ['Information only'] if info else []
     sells, buys = ([o for o in orders if o['o'] == x] for x in ('SELL', 'BUY'))
     if len(orders) == 1:
         o, name = orders[0], k.code(orders[0]['t'])
-        dot, do = ('🔴', f'{where}Sell all {name}') if sells else ('🟢', f'{where}Buy {name}')
-        title = f"{dot} {do} {'today' if today else f'on {on}'}"
         if sells:
-            result = f"{'−' if o['g'] < 0 else '+'}{abs(o['g']):.0f}%"
-            why = f"fell {round(c['trail'] * 100)}% from its high" if o['why'] == 'trail' else 'is no longer among the strongest'
-            return title, f"From {clock}. It {why}\nResult: {result}{note}"
-        return title, f"Use {k._share(state, o)} of your account, from {clock}\nLast close {c['cur']}{k._price(o['px'])}, {'one of the strongest stocks' if info else 'a new 2-year high'}{note}"
-    lines = []
+            why = f"Fell {round(c['trail'] * 100)}% from its high" if o['why'] == 'trail' else 'No longer a top stock'
+            return f'🔴 {first}Sell all {name}', '\n'.join([clock, f"{why}. Result {'−' if o['g'] < 0 else '+'}{abs(o['g']):.0f}%", *note])
+        why = 'one of the strongest' if info else 'a new 2-year high'
+        return f'🟢 {first}Buy {name}', '\n'.join([clock, f'Use {k._share(state, o)} of your account', f"Last close {c['cur']}{k._price(o['px'])}, {why}", *note])
+    lines = [clock]
     if sells:
         lines.append(f"🔴 Sell all {_names([k.code(o['t']) for o in sells])}{' first' if buys else ''}")
     if buys:
         lines.append(f"🟢 Buy {_names([f'''{k.code(o['t'])} {k._share(state, o)}''' for o in buys])}")
-    lines.append(f"{'The market opens at' if today else 'From'} {clock}{note}")
-    count = f'{len(orders)} orders' if info else f'{len(orders)} Thai orders'
-    return f'Today: {count}' if today else f'{where}{count} for {on}', '\n'.join(lines)
+    return f"{first}{len(orders)} {'orders' if info else 'Thai orders'}", '\n'.join(lines + note)
 
 
 def orders(m: str, state: dict) -> dict:
@@ -171,11 +167,11 @@ def orders(m: str, state: dict) -> dict:
 def late(next_try: str) -> dict:
     at = datetime.fromisoformat(next_try).astimezone(_bangkok()) if next_try else None
     day = '' if at and at.date() == datetime.now(_bangkok()).date() else f'{at:%A} ' if at else ''
-    return send("🟠 Don't trade Thailand yet", f"The prices are late\n{f'Next try {day}at {at:%H:%M} Thai time' if at else 'It tries again by itself'}", 'th')
+    return send('🟠 Thai prices are late', f"Don't trade Thailand yet\n{f'Next try {day}at {at:%H:%M} Thai time' if at else 'It tries again by itself'}", 'th')
 
 
 def solved() -> dict:
-    return send('Thai prices arrived: no new orders', 'Nothing new to do.', 'th')
+    return send('Thai prices arrived', 'No new orders, nothing to do', 'th')
 
 
 def _bangkok():
@@ -184,7 +180,7 @@ def _bangkok():
 
 
 def changed(name: str, on: bool, why: str, tag: str) -> dict:
-    return send(f"{'🟢' if on else '🔴'} {name} changed to {'Buy' if on else 'Sell'}",
+    return send(f"{'🟢' if on else '🔴'} {name}: {'Buy' if on else 'Sell'}",
                 f"{why}\nInformation only, {'you choose the amount' if on else 'the rule sells all of it'}", tag)
 
 
