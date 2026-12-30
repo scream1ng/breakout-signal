@@ -489,18 +489,18 @@ def build_embeds(m: str, state: dict, late: bool = False) -> list[dict]:
     blocks = [{'title': f"{dot} {c['name']}: {word} on {_day(place)}", 'description': '\n'.join(lines), 'color': color}
               for dot, word, lines, color in (('🔴', 'sell', sells, 0xf23f43), ('🟢', 'buy', buys, 0x23a55a)) if lines]
     if not blocks:
-        blocks = [{'title': f"⚪ {c['name']}: no orders", 'description': 'Nothing to buy or sell.', 'color': 0x80848e}]
+        blocks = [{'title': f"⚪ {c['name']}: no orders", 'description': '', 'color': 0x80848e}]
     if late:
         blocks[0]['description'] = f"**This message is late.** These orders were for the open on {_day(place)}.\n\n{blocks[0]['description']}"
     end = []
     if c['pause'] and not msg['up']:
-        end.append(f"⏸️ No buys while the {c['fund_name']} is below its 200-day average.")
+        end.append(f"No buys while the {c['fund_name']} is below its 200-day average.")
     if msg['keep']:
         end.append(f"Keep {'the other' if msg['list'] else 'all'} {msg['keep']} stock{'' if msg['keep'] == 1 else 's'}.")
     if msg['list'] and not late:      # Discord turns <t:...> into the reader's own time
-        end.append(f"⏰ From {c['open'][0]}:{c['open'][1]:02d} {c['tz'].split('/')[1].replace('_', ' ')} time. For you: <t:{int(opens.timestamp())}:f>. If the market is closed, use the next open day.")
-    end.append(f'🔗 [Open the page]({get_chart_url()})')
-    blocks[-1]['description'] += '\n\n' + '\n'.join(end)
+        end.append(f"From {c['open'][0]}:{c['open'][1]:02d} {c['tz'].split('/')[1].replace('_', ' ')} time. For you: <t:{int(opens.timestamp())}:f>. If the market is closed, use the next open day.")
+    end.append(f'[Open the page]({get_chart_url()})')
+    blocks[-1]['description'] = (blocks[-1]['description'] + '\n\n' + '\n'.join(end)).strip()
     blocks[-1]['footer'] = {'text': 'Practice money' if m == 'th' else 'Information only'}
     return [{**b, 'title': b['title'][:256], 'description': b['description'][:4000]} for b in blocks]
 
@@ -518,7 +518,7 @@ def _send(m: str, embeds: list[dict]) -> None:
         error = None if r.status_code in (200, 204) else f'Discord answered {r.status_code}'
     except requests.RequestException as e:
         error = type(e).__name__   # never str(e): it contains the webhook link
-    _persist_notification_event('discord', f'market_{m}', ' + '.join(e['title'] for e in embeds), {'embeds': embeds}, error is None, error)
+    _persist_notification_event('discord', f'market_{m}', ' + '.join(e.get('title', 'Weekly summary') for e in embeds), {'embeds': embeds}, error is None, error)
     if error:
         raise RuntimeError(f"{MARKETS[m]['name'] if m in MARKETS else 'News'} message not sent: {error}")
 

@@ -132,7 +132,7 @@ def test_the_title_says_what_to_do_and_the_text_how_much_and_when():
     assert words(sell('PTT')) == ('🔴 Sell all PTT', 'Tuesday 19 Jan, from 10:00 Thai time\nFell 15% from its high. Result −10%')
     assert words(buy('KBANK'), today=True)== ('🟢 Today: Buy KBANK', 'From 10:00 Thai time\nUse 10% of your account\nLast close ฿100.00, a new 2-year high')
     title, text = words(sell('PTT'), *[buy(f'S{i}') for i in range(6)])
-    assert title == '7 Thai orders'
+    assert title == '🔴🟢 7 Thai orders'
     assert text == 'Tuesday 19 Jan, from 10:00 Thai time\n🔴 Sell all PTT first\n🟢 Buy S0 10%, S1 10%, S2 10%, S3 10% and 2 more'
 
 
@@ -142,7 +142,7 @@ def test_usa_and_australia_say_which_market_and_that_it_is_information():
     assert words(first) == ('🟢 USA: Buy NVDA', 'Tuesday 19 Jan, from 21:30 Thai time\nUse 5% of your account\nLast close $100.00, one of the strongest\nInformation only')
     assert words({**sell('NVDA', 12), 't': 'NVDA', 'why': 'list'})[1] == 'Tuesday 19 Jan, from 21:30 Thai time\nNo longer a top stock. Result +12%\nInformation only'
     title, text = words(*[{**first, 't': f'S{i}'} for i in range(15)], m='au')
-    assert title == 'Australia: 15 orders' and text.startswith('Tuesday 19 Jan, from 06:00 Thai time') and text.endswith('S3 5% and 11 more\nInformation only')
+    assert title == '🟢 Australia: 15 orders' and text.startswith('Tuesday 19 Jan, from 06:00 Thai time') and text.endswith('S3 5% and 11 more\nInformation only')
 
 
 def test_the_evening_message_goes_once_even_when_discord_fails(monkeypatch):

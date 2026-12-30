@@ -57,7 +57,7 @@ def test_first_day_sends_the_summary_and_records_no_call(box):
     box['go']('2027-01-08')
     e = box['sent'][0][1]
     assert box['sent'][0][0] == 'news' and calls(box) == []
-    assert '**USA** · ' in e['description'] and 'Hold' not in e['description'] and '⚪ **Gold: no orders**' in e['description'] and '⚪ **Bitcoin: no orders**' in e['description']
+    assert 'title' not in e and '⚪ **USA: no orders**' in e['description'] and 'Hold' not in e['description'] and '⚪ **Gold: no orders**' in e['description'] and '⚪ **Bitcoin: no orders**' in e['description']
     box['go']('2027-01-08', 2)
     assert len(box['sent']) == 1
 
@@ -67,7 +67,7 @@ def test_a_changed_call_is_sent_recorded_once_and_followed_a_day_later(box):
     assert calls(box) == []                                  # today's price is not final yet
     box['go']('2027-01-12')
     box['go']('2027-01-12', 2)
-    assert calls(box) == [('btc', 'BUY', '2027-01-11')] and [e['title'] for _, e in box['sent']][1:] == ['🟢 Bitcoin: buy today']
+    assert calls(box) == [('btc', 'BUY', '2027-01-11')] and [e.get('title') for _, e in box['sent']][1:] == ['🟢 Bitcoin: buy today']
     x = news.view()['markets']['btc']
     assert x['call'] == 'Buy' and x['follow'] == 0 and x['hold'] == 50      # the jump itself is never counted as profit
     box['go']('2027-01-13')
@@ -80,7 +80,7 @@ def test_a_change_on_a_saturday_comes_before_the_summary(box):
     box['go']('2027-01-14')
     box['go']('2027-01-16')
     new, week = [e for _, e in box['sent']][1:]
-    assert (new['title'], new['color']) == ('🟢 Bitcoin: buy today', 0x23a55a) and week['title'].endswith('Your week in 4 markets')
+    assert (new['title'], new['color']) == ('🟢 Bitcoin: buy today', 0x23a55a) and 'title' not in week and '🟢 **Bitcoin: buy**' in week['description']
     assert 'Open the page' in week['description'] and 'Open the page' not in new['description'] and 'Buy above $100 at month end' in week['description']
 
 
@@ -99,7 +99,7 @@ def test_days_missed_while_the_site_was_down_are_filled_in(box):
 def test_summary_comes_every_saturday_once(box):
     for d in range(8, 24):
         box['go'](f'2027-01-{d:02d}')
-    assert sum('Your week' in e['title'] for _, e in box['sent']) == 4       # the first day, then 9, 16 and 23 January
+    assert sum('**Gold: ' in e['description'] for _, e in box['sent']) == 4       # the first day, then 9, 16 and 23 January
 
 
 def test_late_prices_of_one_market_do_not_stop_the_others(box):

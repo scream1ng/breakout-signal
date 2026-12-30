@@ -156,7 +156,7 @@ def order_message(state: dict, orders: list[dict], fill_from: str, today: bool =
         lines.append(f"🔴 Sell all {_names([k.code(o['t']) for o in sells])}{' first' if buys else ''}")
     if buys:
         lines.append(f"🟢 Buy {_names([f'''{k.code(o['t'])} {k._share(state, o)}''' for o in buys])}")
-    return f"{first}{len(orders)} {'orders' if info else 'Thai orders'}", '\n'.join(lines + note)
+    return f"{'🔴' if sells else ''}{'🟢' if buys else ''} {first}{len(orders)} {'orders' if info else 'Thai orders'}", '\n'.join(lines + note)
 
 
 def orders(m: str, state: dict) -> dict:
@@ -171,7 +171,7 @@ def late(next_try: str) -> dict:
 
 
 def solved() -> dict:
-    return send('Thai prices arrived', 'No new orders, nothing to do', 'th')
+    return send('⚪ Thai prices arrived', 'No new orders, nothing to do', 'th')
 
 
 def _bangkok():

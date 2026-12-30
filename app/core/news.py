@@ -182,6 +182,20 @@ def strongest(m: str) -> str:
     return top + (f"\nNext monthly check: <t:{int(datetime.fromisoformat(at).timestamp())}:f>" if at else '')
 
 
+def circle(a: str, x: dict) -> tuple[str, str]:
+    """(circle, words) of one market: white is nothing to do, green is buy, red is sell."""
+    if ASSETS[a]['rule'] != 'keep':
+        return {'Buy': ('🟢', 'buy'), 'Sell': ('🔴', 'sell')}.get(call(x), ('⚪', 'no orders'))
+    try:
+        waiting = ((markets.load(a) or {}).get('orders') or {}).get('list', [])
+    except Exception as e:                   # the summary goes out without them
+        log.warning('%s orders not read (%s)', a, type(e).__name__)
+        waiting = []
+    n = {o: sum(w['o'] == o for w in waiting) for o in ('SELL', 'BUY')}
+    dots = ('🔴' if n['SELL'] else '') + ('🟢' if n['BUY'] else '')
+    return dots or '⚪', ', '.join([f"{n[o]} to {o.lower()}" for o in n if n[o]]) or 'no orders'
+
+
 def level(a: str, x: dict) -> str:
     """The price that changes the call."""
     if ASSETS[a]['rule'] == 'keep':
@@ -193,21 +207,19 @@ def level(a: str, x: dict) -> str:
 def build_embeds(state: dict, weekly: bool) -> list[dict]:
     """A green or red block for each call that changed, then the grey weekly summary."""
     from output.notifications import get_chart_url
-    x, link = state['assets'], f'🔗 [Open the page]({get_chart_url()})'
+    x, link = state['assets'], f'[Open the page]({get_chart_url()})'
     blocks = [{'title': f"{'🟢' if x[a]['on'] else '🔴'} {ASSETS[a]['name']}: {'buy' if x[a]['on'] else 'sell'} today",
                'description': f"{reason(a, x[a])}\n{'You choose the amount.' if x[a]['on'] else 'Sell all you own.'}", 'color': 0x23a55a if x[a]['on'] else 0xf23f43}
               for a in state['waiting'] if a in x]
     if weekly:
-        says = {'Buy': ('🟢', 'Buy'), 'Sell': ('🔴', 'Sell')}      # Hold and Wait are both: nothing to do today
-        quiet = ('⚪', 'no orders')
-        lines = [f"{ASSETS[a]['flag']} **{ASSETS[a]['name']}** · {_pct(x[a]['this_year'])} this year{strongest(a)}" if ASSETS[a]['rule'] == 'keep' else
-                 f"{says.get(call(x[a]), quiet)[0]} **{ASSETS[a]['name']}: {says.get(call(x[a]), quiet)[1]}** · {_pct(x[a]['this_year'])} this year\n{level(a, x[a])}" for a in ASSETS if a in x and a not in state['late']]
+        rows = {a: circle(a, x[a]) for a in ASSETS if a in x and a not in state['late']}
+        lines = [f"{dot} **{ASSETS[a]['name']}: {word}**{strongest(a) if ASSETS[a]['rule'] == 'keep' else f'{chr(10)}Now ${x[a]['price']:,.0f}. {level(a, x[a])}'}" for a, (dot, word) in rows.items()]
         late = [ASSETS[a]['name'] for a in ASSETS if a in state['late']]
         if late:
             lines.append(f"🟠 Prices are late for {', '.join(late)}.")
-        blocks.append({'title': '📰 Your week in 4 markets', 'description': '\n\n'.join(lines), 'color': 0x80848e})
+        blocks.append({'description': '\n\n'.join(lines), 'color': 0x80848e})
     blocks[-1]['description'] = f"{blocks[-1]['description']}\n\n{link}"[:4000]
-    blocks[-1]['footer'] = {'text': 'Information only'}
+    blocks[-1]['footer'] = {'text': f"{'⚪ nothing to do   🟢 buy   🔴 sell' + chr(10) if weekly else ''}Information only"}
     return blocks
 
 
