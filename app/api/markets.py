@@ -32,7 +32,19 @@ def get_market_chart(market: str, code: str):
     if not ticker:
         raise HTTPException(404, 'Not on the page')
     try:
-        return {'candles': markets.candles(ticker)}
+        last = (markets.load(market) or {}).get('last') if market in markets.MARKETS else ''
+        return {'candles': markets.candles(ticker, last or '')}
+    except Exception as e:
+        raise HTTPException(503, 'Prices could not load') from e
+
+
+@router.get('/market-moves/{market}')
+def get_market_moves(market: str):
+    """Day, 1 month, 3 months and strength of the stocks on the page."""
+    if market not in markets.MARKETS:
+        raise HTTPException(404, 'Not on the page')
+    try:
+        return markets.moves(market)
     except Exception as e:
         raise HTTPException(503, 'Prices could not load') from e
 

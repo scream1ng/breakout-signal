@@ -197,3 +197,12 @@ def test_ai_can_send_a_test_message(monkeypatch):
     assert asked == [('POST', f'{mcp_server.BASE}/api/notify/test/th')]
     assert mcp_server.send_test_notification('news')['error'] == 'DISCORD_WEBHOOK_NEWS is not set'
     assert not mcp_server.send_test_notification('../jobs/run/news')['sent'] and len(asked) == 2
+
+
+def test_the_weekly_summary_only_names_stocks_that_were_bought(monkeypatch):
+    s = k.new_state('us')
+    s.update(start='2027-01-01', last='2027-01-01', top=['AAA', 'BBB', 'CCC'])
+    monkeypatch.setattr(k, 'load', lambda m: s)
+    assert 'AAA' not in news.strongest('us') and 'Next monthly check' in news.strongest('us')
+    s['pos'] = {'BBB': {}}
+    assert 'Strongest stocks held: BBB\n' in news.strongest('us')

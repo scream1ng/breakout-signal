@@ -398,7 +398,7 @@ def test_message_reads_well(monkeypatch):
     sell, buy = k.build_embeds('au', s)
     assert sell['title'] == '🔴 Australia: sell on Tuesday 19 January' and buy['title'] == '🟢 Australia: buy on Tuesday 19 January'
     assert '**AMP** · all you own · left the list · result −18%' in sell['description']
-    assert buy['description'].count('% of account') in (14, 15) and '**S00** Global Lithium · 7% of account · rank 1 of 40' in buy['description']
+    assert buy['description'].count('% of account') in (14, 15) and '**S00** Global Lithium · 6.6% of account · rank 1 of 40' in buy['description']
     assert not any(w in words([sell, buy]) for w in ('nan', 'None', 'shares', 'A$'))      # amounts only fit one account size
 
 
@@ -446,6 +446,88 @@ def test_charts_only_open_for_stocks_on_the_page(monkeypatch):
         monkeypatch.setattr(k, '_drawn', {})
         monkeypatch.setattr(k, 'prices', lambda t, start: (_ for _ in ()).throw(ValueError('Yahoo is down')))
         assert client.get('/api/market-chart/us/S').status_code == 503
+
+
+def test_moves_show_the_change_and_the_strength_against_the_market(monkeypatch):
+    import main_app
+    s = account('us', '2027-01-15', **{'S': (10, 20.0), 'FLAT': (10, 20.0), 'HALT': (10, 20.0), 'NEW': (10, 20.0)})
+    asked, fund = [], frame(100.0)
+    up = frame(grow(6.0, wiggle=0))
+    px = {k.MARKETS['us']['fund']: fund, 'S': up, 'FLAT': frame(10.0), 'HALT': frame(10.0).iloc[:-30], 'NEW': frame(10.0).iloc[-5:]}
+    monkeypatch.setattr(k, 'load', lambda m: s if m == 'us' else None)
+    monkeypatch.setattr(k, '_moves', {})
+    monkeypatch.setattr(k, 'prices', lambda t, start: asked.append(sorted(t)) or px)
+    with TestClient(main_app.app) as client:
+        got = client.get('/api/market-moves/us').json()
+        client.get('/api/market-moves/us')
+        assert len(asked) == 1 and got['day'] == fund.index[-1].date().isoformat()
+        c, one = up.Close, got['stocks']['S']
+        month = c[:c.index[-1] - pd.DateOffset(months=1)].iloc[-1]
+        assert one['m1'] == round((c.iloc[-1] / month - 1) * 100, 1) and one['m3'] > one['m1'] > 0 and one['rs'] >= 80
+        flat = got['stocks']['FLAT']
+        assert (flat['d'], flat['m1'], flat['m3']) == (0, 0, 0) and 60 <= flat['rs'] <= 75
+        assert got['stocks']['HALT']['d'] is None and got['stocks']['HALT']['rs'] is None
+        assert got['stocks']['NEW']['m1'] is None and got['stocks']['NEW']['rs'] is None and got['market']['rs'] is None
+        assert client.get('/api/market-moves/th').json()['stocks'] == {} and client.get('/api/market-moves/xx').status_code == 404
+        # Yahoo's daily list lacks the last day for some hours: the 5-minute price fills it
+        monkeypatch.setattr(k, '_moves', {})
+        s['last'], day = '2027-03-01', pd.Timestamp('2027-03-01')
+        monkeypatch.setattr(k, '_last_day', lambda t: {x: pd.DataFrame(dict(Open=v, High=v, Low=v, Close=v), index=[day]) for x, v in (('SPY', 101.0), ('FLAT', 10.5))})
+        got = client.get('/api/market-moves/us').json()
+        assert got['day'] == '2027-03-01' and got['market']['d'] == 1.0 and got['stocks']['FLAT']['d'] == 5.0 and got['stocks']['S']['d'] is None
+        monkeypatch.setattr(k, '_moves', {})
+        monkeypatch.setattr(k, 'prices', lambda t, start: {})
+        assert client.get('/api/market-moves/us').status_code == 503
+
+
+def test_the_chart_has_the_last_day_when_yahoos_daily_list_lacks_it(monkeypatch):
+    days = pd.to_datetime(['2027-01-14 09:30', '2027-01-15 09:30', '2027-01-15 09:35'])
+    raw = pd.DataFrame({('S', 'Open'): [1.0, 10.0, 11.0], ('S', 'High'): [1.0, 12.0, 11.5], ('S', 'Low'): [1.0, 9.0, 10.0], ('S', 'Close'): [1.0, 11.0, 10.5]}, index=days)
+    monkeypatch.setattr('yfinance.download', lambda *a, **kw: raw)
+    monkeypatch.setattr(k, '_drawn', {})
+    monkeypatch.setattr(k, 'prices', lambda t, start: {'S': frame(10.0).assign(High=10.0, Low=10.0)[:'2027-01-14']})
+    assert k.candles('S', '2027-01-15')[-1] == ['2027-01-15', 10.0, 12.0, 9.0, 10.5]
+    monkeypatch.setattr(k, '_drawn', {})
+    monkeypatch.setattr(k, '_last_day', lambda t: 1 / 0)      # the chart still opens without that day
+    assert k.candles('S', '2027-01-15')[-1][0] == '2027-01-14'
+
+
+def test_visitors_do_not_queue_when_yahoo_is_down(monkeypatch):
+    tries = []
+    monkeypatch.setattr(k, 'load', lambda m: account('us', '2027-01-15', S=(10, 20.0)))
+    monkeypatch.setattr(k, '_moves', {})
+    monkeypatch.setattr(k, 'prices', lambda t, start: tries.append(1) or 1 / 0)
+    for _ in range(3):
+        with pytest.raises(Exception):
+            k.moves('us')
+    assert len(tries) == 1
+
+
+def test_fills_of_a_day_with_late_closing_prices_are_not_traded_again(monkeypatch):
+    s = k.decide('th', account('th', '2027-01-18'), True, rows(['A.BK']), NEXT, False)
+    want = s['orders']['list'][0]['n']
+    _, s = at_the_open(monkeypatch, s, {'A': {'bid': [], 'offer': [(10.1, 90_000)]}})
+    did, s = at_the_open(monkeypatch, s, {'A': {'bid': [], 'offer': [(12.0, 90_000)]}}, day=20)      # Tuesday's closes never came
+    assert 'skipped' in did
+    p = filled('th', s, {'A.BK': frame(10.0)}, '2027-01-20')['pos']['A.BK']
+    assert p['n'] == want and p['paid'] == pytest.approx(10.1) and p['d'] == '2027-01-19'
+
+
+def test_an_order_told_before_a_holiday_keeps_its_real_day():
+    s = account('th', '2027-01-04', **{'A.BK': (100, 5.0)})
+    o = {'o': 'SELL', 't': 'A.BK', 'n': 100, 'px': 5.0, 'why': 'trail', 'rank': None, 'g': -3.0, 'from': '2026-12-31'}
+    s['message'] = {'date': '2027-01-04', 'fill_from': '2027-01-05', 'list': [o], 'up': True, 'keep': 0, 'sent': False}
+    assert 'Told before, for Monday 4 January' in k.build_embeds('th', s)[0]['description']
+
+
+def test_no_live_prices_on_a_public_holiday_is_not_a_failure(monkeypatch):
+    s = account('th', '2026-12-30')
+    s['orders'] = {'date': '2026-12-30', 'fill_from': '2026-12-31', 'list': [{'o': 'BUY', 't': 'A.BK', 'n': 100, 'px': 5.0, 'why': 'high', 'rank': None, 'from': '2026-12-31'}]}
+    monkeypatch.setattr(k, 'load', lambda m: s)
+    monkeypatch.setattr('app.core.order_book.read', lambda symbols: {})
+    assert k.fill(datetime(2026, 12, 31, 3, 1, tzinfo=timezone.utc)) == {'skipped': 'the market is closed today'}
+    with pytest.raises(RuntimeError, match='no live bids'):      # an open day without prices is still a failure
+        k.fill(datetime(2027, 1, 4, 3, 1, tzinfo=timezone.utc))
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────

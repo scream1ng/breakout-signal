@@ -1,5 +1,5 @@
 /* Signal (what to do), Portfolio (what is held), Backtest (does it work), Macro (the world today) and FAQ (how it works).
-   Data: /api/markets (practice accounts), /api/news (gold and Bitcoin calls), /api/signal-log (record), /api/market-chart (prices)
+   Data: /api/markets (practice accounts), /api/news (gold and Bitcoin calls), /api/signal-log (record), /api/market-chart (prices), /api/market-moves (how each stock is doing)
    /api/macro (world map), /api/system (the Status page) and markets-results.json (10-year test). Amounts are percentages of the account, so they fit an account of any size. */
 const $ = (s) => document.querySelector(s), STOCKS = ['th', 'us', 'au'], SOLO = ['gold', 'btc'], MARKETS = [...STOCKS, ...SOLO], PAGES = ['signal', 'portfolio', 'backtest', 'macro'], PLAIN = ['signal', 'macro', 'status'];   // plain: no market switch
 const NAME = { th: 'Thailand', au: 'Australia', us: 'USA', gold: 'Gold', btc: 'Bitcoin' }, SHORT = { th: 'TH', us: 'US', au: 'AU', gold: 'Gold', btc: 'BTC' };
@@ -36,7 +36,7 @@ const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const LOGO = '<svg class="logo" viewBox="0 0 47 47" fill="currentColor" aria-hidden="true"><rect x="1" y="11.5" width="7" height="5" rx="2.2"/><rect x="10.5" y="11.5" width="7" height="5" rx="2.2"/><rect x="20" y="11.5" width="7" height="5" rx="2.2"/><rect x="1" y="26" width="11" height="19" rx="3"/><rect x="16" y="21.5" width="11" height="19" rx="3"/><rect x="31" y="2" width="15" height="34" rx="3.6"/></svg>';
 
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
-let D = null, R = null, N = null, L = null, G = null, W = null, S = null, land = '764', failed = false, all = new Set(), pick = null, range = 1;
+let D = null, R = null, N = null, L = null, G = null, W = null, S = null, land = '764', failed = false, all = new Set(), pick = null, range = 1, Q = {};
 // The address says where we are: #signal, #portfolio-us, #backtest-gold. So the phone's back swipe works.
 let page = 'signal', market = 'th';
 function where() {
@@ -51,7 +51,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const n0 = (x) => Math.round(x).toLocaleString('en-US');
 const pct = (x, d = 0) => { const a = Math.abs(x).toFixed(d); return (+a === 0 ? '' : x > 0 ? '+' : '−') + (+a >= 1000 ? (+a).toLocaleString('en-US') : a) + '%'; };
 const tone = (x, d = 0) => { const t = pct(x, d); return `<span class="${t[0] === '+' ? 'up' : t[0] === '−' ? 'down' : 'muted'}">${t}</span>`; };
-const part = (x) => (x > 0 && x < 1 ? x.toFixed(1) : Math.round(x)) + '%';
+const part = (x) => +x.toFixed(1) + '%';   // 6.6%, not 7%: fifteen orders of 7% would be more than the account
 const price = (x) => x < 1 ? x.toFixed(3) : x >= 1000 ? n0(x) : x.toFixed(2);
 const day = (s, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(s + 'T00:00').toLocaleDateString('en-GB', o);
 const SHORTDAY = { day: 'numeric', month: 'short' };
@@ -116,7 +116,8 @@ function head() {
 const sec = (title, right, body) => `<section class="sec"><div class="row"><h2>${title}</h2>${right ? `<span class="end">${right}</span>` : ''}</div>${body}</section>`;
 const list = (rows) => `<div class="card list">${rows}</div>`;
 const more = (id, n) => `<button class="more" data-all="${id}">Show ${n} more</button>`;
-const few = (id, rows, n = 5) => all.has(id) || rows.length <= n + 1 ? rows.join('') : rows.slice(0, n).join('') + more(id, rows.length - n);
+// Lists are always complete. Only the record of calls, which grows for years, starts with its newest 20.
+const few = (id, rows, n = 20) => all.has(id) || rows.length <= n + 1 ? rows.join('') : rows.slice(0, n).join('') + more(id, rows.length - n);
 const same = (m, t) => wide() && pick && pick.m === m && pick.t === t ? ' sel' : '';
 const open = (m, t) => `data-open="${m}" data-t="${esc(t)}"`;
 const late = (x) => `<div class="note" role="alert"><b>Prices are late. Don't trade yet.</b>${x.next ? `Next try ${when(x.next)}.` : 'It tries again by itself.'}</div>`;
@@ -132,7 +133,7 @@ function stockSection(m) {
   const d = D[m], rows = orders(m);
   return sec(NAME[m] + (d.info ? ' <span class="info">info only</span>' : ''), `<span class="muted s">${when(d.orders.opens, true)}</span>`, orderList(m, rows));
 }
-const orderList = (m, rows) => `<div class="cap cols orders wide-only"><span>Order</span><span>Stock</span><span>Why</span><span class="r">Last close</span><span class="r">Amount</span><span class="r">Done</span></div>` + list(few(m, rows.map((o) => orderRow(m, o))));
+const orderList = (m, rows) => `<div class="cap cols orders wide-only"><span>Order</span><span>Stock</span><span>Why</span><span class="r">Last close</span><span class="r">Amount</span><span class="r">Done</span></div>` + list(rows.map((o) => orderRow(m, o)).join(''));
 const ordered = (m) => !D[m].late && orders(m).length > 0;
 // Thailand is the only trade signal, so it comes first. On a computer its orders are the title of the page.
 function thai() {
@@ -172,6 +173,9 @@ function others() {
   return sec('Other markets <span class="info">info only</span>', '', `<div class="cap cols others wide-only"><span>Market</span><span>Order</span><span>What we wait for</span><span class="r">Next check</span></div>` + (quiet.length || !news ? list([...quiet, ...(news ? [] : SOLO)].map(otherRow).join('')) : '') + news);
 }
 
+/* How a stock is doing: the last day, 1 month, 3 months and its strength against the market */
+const move = (m, t) => Q[m]?.stocks?.[t], num = (x, d) => x == null ? '<span class="muted">–</span>' : tone(x, d), when1 = (m) => !Q[m]?.day ? 'Day' : Q[m].today ? 'Today' : day(Q[m].day, SHORTDAY);
+const doingFacts = (m, t) => { const x = move(m, t), f = Q[m]?.market, vs = (k) => f?.[k] == null ? '' : ` <span class="muted">market ${pct(f[k])}</span>`; return x ? [[when1(m), num(x.d, 1)], ['1 month', num(x.m1) + vs('m1')], ['3 months', num(x.m3) + vs('m3')], ['Strength', x.rs == null ? '–' : `${x.rs} <span class="muted">market about 70</span>`]] : []; };
 const shade = (i, n) => `color-mix(in srgb, var(--ink) ${Math.round(88 - 62 * i / Math.max(n - 1, 1))}%, var(--card))`;
 function portfolio() {
   const m = market;
@@ -183,7 +187,6 @@ function portfolio() {
     return `<section><div class="big">${tone(x.follow, 1)}</div><p class="muted">since ${day(x.start)} · buy and keep ${pct(x.hold, 1)}</p></section><section class="sec"><div class="cap"><span class="grow"></span><span>% of account</span></div>${list(row(NAME[m], owns(m) ? 100 : 0, same(m, m), open(m, m)) + row('Cash', owns(m) ? 0 : 100, '', ''))}</section>`;
   }
   const d = D[m], note = d.late ? late(d) : '';
-  const strongest = d.top?.length ? sec(d.monthly ? '15 strongest now' : 'Close to a 2-year high', d.monthly && d.top_at ? `<span class="muted s">${day(d.top_at, SHORTDAY)}</span>` : '', list(few('top' + m, d.top.map((x, i) => `<button class="item hold${same(m, x.t)}" ${open(m, x.t)}><span class="num">${i + 1}</span><span class="grow"><b>${esc(x.t)}</b><span class="muted s cut">${full(x)}</span></span></button>`)))) : '';
   if (!d.started) return note + `<section><div class="big">Not started</div><p class="muted">First check ${when(d.next)}</p></section>`;
   const gone = d.curve.at(-1), rows = [...d.hold].sort((a, b) => b.pct - a.pct), most = Math.max(d.cash, ...rows.map((h) => h.pct), 1), c = CUR[m];
   const bar = (v, cash) => `<i class="bar wide-only${cash ? ' cash' : ''}"><i style="width:${100 * v / most}%"></i></i>`;
@@ -191,7 +194,7 @@ function portfolio() {
     ${rows.length ? `<div class="alloc" role="img" aria-label="Share of each stock">${rows.map((h, i) => `<i style="flex:${h.pct};background:${shade(i, rows.length)}"></i>`).join('')}${d.cash > 0 ? `<i style="flex:${d.cash};background:var(--fill)"></i>` : ''}</div>` : ''}
     <section class="sec"><div class="cap cols holds"><span class="grow"><span class="wide-only">Stock</span></span><span class="wide-only r">Bought</span><span class="wide-only r">Last close</span><span class="wide-only r">${d.trail ? 'Sell below' : 'Rank'}</span><span class="wide-only"></span><span class="r">% of account</span><span class="g">Profit</span></div>
     ${list(rows.map((h, i) => `<button class="item hold cols holds${same(m, h.t)}" ${open(m, h.t)}><i class="sw" style="background:${shade(i, rows.length)}"></i><span class="grow"><b class="cut">${esc(h.t)}</b>${h.selling ? act('Sell', 1) : ''}<span class="wide-only muted s cut">${full(h)}</span></span><span class="wide-only r muted">${c}${price(h.px)}</span><span class="wide-only r">${c}${price(h.now)}</span><span class="wide-only r muted">${h.line ? c + price(h.line) : h.rank || 'New'}</span>${bar(h.pct)}<span class="w">${part(h.pct)}</span><b class="g">${tone(h.g)}</b></button>`).join('') + `<div class="item hold cols holds"><i class="sw" style="background:var(--fill)"></i><span class="grow"><b>Cash</b></span><span class="wide-only"></span><span class="wide-only"></span><span class="wide-only"></span>${bar(d.cash, 1)}<span class="w">${part(d.cash)}</span><span class="g"></span></div>`)}
-    ${rows.length ? '' : `<p class="muted s hint">No stocks yet. Next check ${when(d.next)}</p>`}</section>${rows.length ? '' : strongest}`;
+    ${rows.length ? '' : `<p class="muted s hint">No stocks yet. Next check ${when(d.next)}</p>`}</section>`;
 }
 const AFTER = [['3m', '3 months'], ['1m', '1 month'], ['1w', '1 week']];
 function record(m) {
@@ -234,15 +237,15 @@ function macro() {
   if (!on[land]) land = on['764'] ? '764' : Object.keys(on)[0];
   const x = on[land], order = (rows) => [...rows].sort((a, b) => (power(b) ?? -1) - (power(a) ?? -1));
   const row = (r, name, sub) => { const p = power(r); return `<div class="item hold"><i class="sw" style="background:${p == null ? 'var(--fill)' : heat(p)}"></i><span class="grow"><b class="cut">${esc(name)}</b><span class="muted s cut">${esc(sub)}</span></span><span class="w">${p == null ? '–' : Math.round(p)}</span><b class="g">${tone(r.chg, 1)}</b></div>`; };
-  const group = (title, id, rows, n) => rows.length ? sec(title, '', `<div class="cap"><span class="grow"></span><span>Strength</span><span class="g">Last day</span></div>${list(few(id, rows, n))}`) : '';
+  const group = (title, rows) => rows.length ? sec(title, '', `<div class="cap"><span class="grow"></span><span>Strength</span><span class="g">Last day</span></div>${list(rows.join(''))}`) : '';
   const quote = (r, dp = r.last >= 1000 ? 0 : 2) => r.last.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const map = W && !W.failed ? `<svg class="map" viewBox="0 0 820 300" role="img" aria-label="World map coloured by strength. The same numbers are in the list.">${Object.entries(W).map(([id, d]) => `<path d="${d}" ${on[id] ? `data-land="${id}" fill="${power(on[id]) == null ? 'var(--open)' : heat(power(on[id]))}"${id === land ? ' class="on"' : ''}` : 'fill="var(--open)"'}/>`).join('')}${on[land] && W[land] ? `<path d="${W[land]}" class="ring"/>` : ''}</svg>` : W ? '<p class="muted gap">The map could not load. The list still works.</p>' : '<div class="loading"></div>';
   return `<section><div class="big">${up} of ${main.length}<small> markets went up</small></div><p class="muted">Last trading day · updated ${when(G.generated_at)}</p></section>
     <section class="card pad">${map}${x ? `<div class="row picked"><i class="sw" style="background:${power(x) == null ? 'var(--fill)' : heat(power(x))}"></i><span class="grow"><b>${esc(x.ctry)}</b> <span class="muted s">${esc(x.idx)}</span></span><span class="end"><b>${tone(x.chg, 1)}</b> <span class="muted s">week ${pct(x.wk, 1)}</span></span></div>` : ''}
       <div class="scale s muted"><span>Weak</span><i></i><span>Strong</span></div></section>
     <p class="muted s hint">Strength goes from 1 to 99: how well it did against the world fund over the last month.</p>
-    <div class="trio"><div>${group('Stock markets', 'lands', order(G.indices).map((r) => row(r, r.sub ? r.idx : r.ctry, r.sub ? 'USA' : r.idx)), 8)}</div>
-    <div class="stack">${group('Commodities', 'things', order(G.commodities || []).map((r) => row(r, r.name, '$' + quote(r))), 8)}${group('Crypto', 'coins', order(G.crypto || []).map((r) => row(r, r.name, '$' + quote(r))), 8)}${group('Currencies', 'money', order(G.fx || []).map((r) => row(r, r.name, quote(r, r.dp ?? 2))), 8)}</div></div>`;
+    <div class="trio"><div>${group('Stock markets', order(G.indices).map((r) => row(r, r.sub ? r.idx : r.ctry, r.sub ? 'USA' : r.idx)))}</div>
+    <div class="stack">${group('Commodities', order(G.commodities || []).map((r) => row(r, r.name, '$' + quote(r))))}${group('Crypto', order(G.crypto || []).map((r) => row(r, r.name, '$' + quote(r))))}${group('Currencies', order(G.fx || []).map((r) => row(r, r.name, quote(r, r.dp ?? 2))))}</div></div>`;
 }
 
 /* ── Status: did every job run? Not in the menu, only linked from the FAQ ── */
@@ -265,13 +268,12 @@ function detail(m, t) {
     const c = CUR[m];
     return { m, t, nm: '', name: NAME[m], act: x.call, now: x.price, big: tone(x.this_year, 1), small: 'price this year', facts: [['Price now', c + n0(x.price)], m === 'gold' ? ['Price a year ago', c + n0(x.year_ago)] : ['200-day average', c + n0(x.average)], [owns(m) ? 'Sell below' : 'Buy above', limit(x).replace(/^\w+ /, '')], ['Next check', m === 'gold' ? 'Month end' : when(x.next)]] };
   }
-  const d = D[m], h = d.hold?.find((x) => x.t === t), o = orders(m).find((x) => x.t === t), c = CUR[m], top = d.top?.find((x) => x.t === t);
-  if (!h && !o && !top) return null;
+  const d = D[m], h = d.hold?.find((x) => x.t === t), o = orders(m).find((x) => x.t === t), c = CUR[m];
+  if (!h && !o) return null;
   if (h) return { m, t, nm: h.nm, name: t, h, act: h.selling ? 'Sell' : 'Hold', now: h.now, big: tone(h.g), small: 'since bought', line: h.line, hi: h.hi,
-    facts: [...(h.selling && o ? [['Why', why(m, o)], ['Order', when(d.orders.opens, true)]] : []), ['Bought', `${c}${price(h.px)} <span class="muted">${day(h.d, SHORTDAY)}</span>`], ['Last close', c + price(h.now)], h.line ? ['Sell below', c + price(h.line)] : ['Rank', h.rank ? `${h.rank}, sells past ${d.limit}` : 'New'], ['Part of account', part(h.pct)], h.quiet && ['Warning', 'No trades for weeks. Check the news.']] };
-  if (o) return { m, t, nm: o.nm, name: t, o, act: o.o === 'BUY' ? 'Buy' : 'Sell', now: o.px, big: o.o === 'BUY' ? part(o.pct) : 'All', small: o.o === 'BUY' ? 'of your account' : 'you own',
-    facts: [['Why', why(m, o)], ['Last close', c + price(o.px)], o.o === 'BUY' && d.trail && ['Sell below', `${c}${price(o.px * (1 - d.trail))} <span class="muted">moves up with it</span>`], ['Order', when(d.orders.opens, true)]] };
-  return { m, t, nm: top.nm, name: t, act: '', now: top.now, big: d.monthly ? `Rank ${top.rank}` : c + price(top.now), small: d.monthly ? 'on the list' : 'last close', high: top.high, facts: [top.high && ['2-year high', c + price(top.high)], ['Next check', when(d.next)]] };
+    facts: [...(h.selling && o ? [['Why', why(m, o)], ['Order', when(d.orders.opens, true)]] : []), ['Bought', `${c}${price(h.px)} <span class="muted">${day(h.d, SHORTDAY)}</span>`], ['Last close', c + price(h.now)], ...doingFacts(m, t), h.line ? ['Sell below', c + price(h.line)] : ['Rank', h.rank ? `${h.rank}, sells past ${d.limit}` : 'New'], ['Part of account', part(h.pct)], h.quiet && ['Warning', 'No trades for weeks. Check the news.']] };
+  return { m, t, nm: o.nm, name: t, o, act: o.o === 'BUY' ? 'Buy' : 'Sell', now: o.px, big: o.o === 'BUY' ? part(o.pct) : 'All', small: o.o === 'BUY' ? 'of your account' : 'you own',
+    facts: [['Why', why(m, o)], ['Last close', c + price(o.px)], ...doingFacts(m, t), o.o === 'BUY' && d.trail && ['Sell below', `${c}${price(o.px * (1 - d.trail))} <span class="muted">moves up with it</span>`], ['Order', when(d.orders.opens, true)]] };
 }
 const meter = (x) => { if (!x.line || x.hi <= x.line) return ''; const at = Math.max(0, Math.min(100, 100 * (x.now - x.line) / (x.hi - x.line))); return `<div class="meter"><i style="left:${at}%"></i></div><div class="row s ends"><b class="down">Sell below ${CUR[x.m]}${price(x.line)}</b><span class="muted end">High ${CUR[x.m]}${price(x.hi)}</span></div>`; };
 function openSheet() {
@@ -323,7 +325,6 @@ function paint(x, days) {
     marks.push({ time: days[i][0], position: 'aboveBar', shape: 'arrowDown', color: c('buy-text'), text: 'Buy' });
   }
   if (x.act === 'Sell' && x.m !== 'gold' && x.m !== 'btc') marks.push({ time: days[i][0], position: 'aboveBar', shape: 'arrowDown', color: c('sell-text'), text: 'Sell' });
-  if (x.high) level(x.high, c('ink'), '2-year high');
   if (x.m === 'gold') level(call('gold').month_end, c('ink'), owns('gold') ? 'Sell below' : 'Buy above');
   if (['us', 'au', 'btc'].includes(x.m) && days.length > 200) { let sum = 0; const avg = []; close.forEach((v, i) => { sum += v - (i >= 200 ? close[i - 200] : 0); if (i >= 199) avg.push({ time: days[i][0], value: sum / 200 }); }); add(avg, c('fund'), '200-day average'); }
   main.setMarkers(marks.sort((a, b) => a.time < b.time ? -1 : 1));
@@ -356,7 +357,7 @@ function menu() {
   $('#side').innerHTML = `<div class="brand">${LOGO}<span>Breakout Signal</span><button data-slim="1" aria-label="${slim ? 'Show' : 'Hide'} the menu names">${icon('side')}</button></div><nav aria-label="Main">${tabs()}</nav><p class="muted">Markets</p><nav class="lands" aria-label="Markets">${links}</nav>${help()}${flip()}`;
 }
 function draw(fresh) {
-  const f = document.activeElement, back = ['page', 'market', 'open', 'done', 'range', 'flip', 'slim'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
+  const f = document.activeElement, back = ['market', 'page', 'open', 'done', 'range', 'flip', 'slim'].map((k) => f?.dataset?.[k] && `${f.closest('aside') ? 'aside ' : f.closest('#pane') ? '#pane ' : f.closest('.dock') ? '.dock ' : 'main '}[data-${k}="${CSS.escape(f.dataset[k])}"]${f.dataset.t ? `[data-t="${CSS.escape(f.dataset.t)}"]` : ''}`).find(Boolean);
   if (pick && (!wide() || !D || !['signal', 'portfolio'].includes(page) || !detail(pick.m, pick.t))) pick = null;
   document.body.classList.toggle('open', !!pick); menu();
   const dock = $('#dock');   // built once, so the pills slide
@@ -386,7 +387,7 @@ addEventListener('click', (e) => {
   else if (d.shut) shut();
   else if (d.open) { pick = { m: d.open, t: d.t }; if (wide()) draw(); else openSheet(); }
   else if (d.range) { range = +d.range; document.querySelectorAll('[data-range]').forEach((x) => +x.dataset.range === range ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')); if (plot && bars[drawn]) zoom(bars[drawn].candles); }
-  else if (d.all) { all.add(d.all); draw(); }
+  else if (d.all) { const at = [...b.parentNode.children].indexOf(b); all.add(d.all); draw(); const next = [...document.querySelectorAll('main .list')].at(-1)?.children[at]; if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); } }
   else if ('sure' in d) { go('faq'); setTimeout(() => { const q = $('#sure'); if (q) { q.open = true; q.scrollIntoView({ block: 'center' }); } }, 60); }
   else if ('close' in d) $('#sheet').close();
   else if ('again' in d) { G = W = S = null; draw(); loadPage(); }
@@ -416,9 +417,10 @@ async function get(url) { try { const r = await fetch(url); if (!r.ok) throw new
 let missed = false;
 sheet.addEventListener('close', () => { if (missed) redraw(); });   // data that came while a stock was open
 const redraw = () => { missed = sheet.open; if ((D || PLAIN.includes(page)) && !sheet.open && !(page === 'faq' && $('.qa'))) draw(); else menu(); };   // the FAQ needs no data, and a redraw would close its answers
-async function load() { const got = await get('/api/markets'); failed = !!got.failed; if (failed && D) return; if (failed) return draw(); D = got; redraw(); }
+async function load() { const got = await get('/api/markets'); failed = !!got.failed; if (failed && D) return; if (failed) return draw(); const same = pick && JSON.stringify(got) === JSON.stringify(D); D = got; if (!same) redraw(); STOCKS.filter((m) => D[m].hold?.length || orders(m).length).forEach(loadMoves); }
+async function loadMoves(m) { const got = await get(`/api/market-moves/${m}`); const same = pick && JSON.stringify(got) === JSON.stringify(Q[m]); if (!got.failed || !Q[m]) Q[m] = got; if (!same && (page === 'portfolio' || page === 'signal')) redraw(); }   // the same again: an open chart keeps its place
 // The rest comes on its own, so a problem there never hides the Thai orders.
-async function loadNews() { const got = await get('/api/news'); if (!got.failed || !N) N = got; redraw(); }
+async function loadNews() { const got = await get('/api/news'), same = pick && JSON.stringify(got) === JSON.stringify(N); if (!got.failed || !N) N = got; if (!same) redraw(); }
 async function loadLog() {        // one market at a time, so rare gold calls are never pushed out by many stock orders
   if (page !== 'backtest') return; const m = market, got = await get(`/api/signal-log?market=${m}&limit=500`);
   if (m !== market) return; if (!got.failed || L?.of !== m) L = { ...got, of: m }; if (page === 'backtest') redraw();
@@ -430,4 +432,5 @@ async function loadPage() {       // what only one page needs
   else loadLog();
 }
 draw(); load(); loadNews(); loadPage(); loadResults();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.open) { load(); loadNews(); if (page !== 'backtest') loadPage(); } });
+const again = () => { if (!document.hidden && !sheet.open) { load(); loadNews(); if (page !== 'backtest') loadPage(); } };
+document.addEventListener('visibilitychange', again); setInterval(again, 3e5);   // every 5 minutes, so a page left open shows tonight's orders
