@@ -128,21 +128,21 @@ def sell(name, g=-10.2):
 
 def test_the_title_says_what_to_do_and_the_text_how_much_and_when():
     words = lambda *o, **kw: push.order_message(thai(*o), list(o), '2027-01-19', **kw)
-    assert words(buy('KBANK')) == ('🟢 Buy KBANK on Tuesday 19 Jan', 'Use 10% of your account, from 10:00 Thai time\nLast close ฿100.00, a new 2-year high')
-    assert words(sell('PTT')) == ('🔴 Sell all PTT on Tuesday 19 Jan', 'From 10:00 Thai time. It fell 15% from its high\nResult: −10%')
-    assert words(buy('KBANK'), today=True)[0] == '🟢 Buy KBANK today'
+    assert words(buy('KBANK')) == ('🟢 Buy KBANK', 'Tuesday 19 Jan, from 10:00 Thai time\nUse 10% of your account\nLast close ฿100.00, a new 2-year high')
+    assert words(sell('PTT')) == ('🔴 Sell all PTT', 'Tuesday 19 Jan, from 10:00 Thai time\nFell 15% from its high. Result −10%')
+    assert words(buy('KBANK'), today=True)== ('🟢 Today: Buy KBANK', 'From 10:00 Thai time\nUse 10% of your account\nLast close ฿100.00, a new 2-year high')
     title, text = words(sell('PTT'), *[buy(f'S{i}') for i in range(6)])
-    assert title == '7 Thai orders for Tuesday 19 Jan'
-    assert text == '🔴 Sell all PTT first\n🟢 Buy S0 10%, S1 10%, S2 10%, S3 10% and 2 more\nFrom 10:00 Thai time'
+    assert title == '7 Thai orders'
+    assert text == 'Tuesday 19 Jan, from 10:00 Thai time\n🔴 Sell all PTT first\n🟢 Buy S0 10%, S1 10%, S2 10%, S3 10% and 2 more'
 
 
 def test_usa_and_australia_say_which_market_and_that_it_is_information():
     s, first = k.new_state('us'), {**buy('NVDA', 50), 't': 'NVDA', 'why': 'list'}
     words = lambda *o, m='us': push.order_message(s, list(o), '2027-01-19', m=m)
-    assert words(first) == ('🟢 USA: Buy NVDA on Tuesday 19 Jan', 'Use 5% of your account, from 21:30 Thai time\nLast close $100.00, one of the strongest stocks\nInformation only')
-    assert words({**sell('NVDA', 12), 't': 'NVDA', 'why': 'list'})[1] == 'From 21:30 Thai time. It is no longer among the strongest\nResult: +12%\nInformation only'
+    assert words(first) == ('🟢 USA: Buy NVDA', 'Tuesday 19 Jan, from 21:30 Thai time\nUse 5% of your account\nLast close $100.00, one of the strongest\nInformation only')
+    assert words({**sell('NVDA', 12), 't': 'NVDA', 'why': 'list'})[1] == 'Tuesday 19 Jan, from 21:30 Thai time\nNo longer a top stock. Result +12%\nInformation only'
     title, text = words(*[{**first, 't': f'S{i}'} for i in range(15)], m='au')
-    assert title == 'Australia: 15 orders for Tuesday 19 Jan' and text.endswith('S3 5% and 11 more\nFrom 06:00 Thai time\nInformation only')
+    assert title == 'Australia: 15 orders' and text.startswith('Tuesday 19 Jan, from 06:00 Thai time') and text.endswith('S3 5% and 11 more\nInformation only')
 
 
 def test_the_evening_message_goes_once_even_when_discord_fails(monkeypatch):
@@ -176,7 +176,7 @@ def test_the_reminder_comes_only_on_the_day_of_the_orders(monkeypatch):
     monkeypatch.setattr(k, 'load', lambda m: thai(buy('KBANK')))
     assert 'skipped' in push.remind(datetime(2027, 1, 18, 2, 45, tzinfo=timezone.utc)) and not out
     assert push.remind(datetime(2027, 1, 19, 2, 45, tzinfo=timezone.utc))['orders'] == 1
-    assert out[0][0] == '🟢 Buy KBANK today'
+    assert out[0][0] == '🟢 Today: Buy KBANK'
     monkeypatch.setattr(k, 'load', lambda m: None)
     assert 'skipped' in push.remind()
 
